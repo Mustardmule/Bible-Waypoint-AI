@@ -1,0 +1,10 @@
+.DS_Store
+xcuserdata/
+*.xcuserstate
+DerivedData/
+build/
+*.swiftpm/
+.swiftpm/
+node_modules/
+.env
+.env.*

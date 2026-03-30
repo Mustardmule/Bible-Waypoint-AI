@@ -1,0 +1,600 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXContainerItemProxy section */
+		7E6A1D5C2F7AC6E000AA8E7E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7E6A1D422F7AC6DF00AA8E7E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7E6A1D492F7AC6DF00AA8E7E;
+			remoteInfo = Biblewaypoint;
+		};
+		7E6A1D662F7AC6E000AA8E7E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 7E6A1D422F7AC6DF00AA8E7E /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 7E6A1D492F7AC6DF00AA8E7E;
+			remoteInfo = Biblewaypoint;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		7E6A1D4A2F7AC6DF00AA8E7E /* Biblewaypoint.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Biblewaypoint.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E6A1D5B2F7AC6E000AA8E7E /* BiblewaypointTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BiblewaypointTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7E6A1D652F7AC6E000AA8E7E /* BiblewaypointUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = BiblewaypointUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		7E6A1D6D2F7AC6E100AA8E7E /* Exceptions for "Biblewaypoint" folder in "Biblewaypoint" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = 7E6A1D492F7AC6DF00AA8E7E /* Biblewaypoint */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
+
+/* Begin PBXFileSystemSynchronizedRootGroup section */
+		7E6A1D4C2F7AC6DF00AA8E7E /* Biblewaypoint */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				7E6A1D6D2F7AC6E100AA8E7E /* Exceptions for "Biblewaypoint" folder in "Biblewaypoint" target */,
+			);
+			path = Biblewaypoint;
+			sourceTree = "<group>";
+		};
+		7E6A1D5E2F7AC6E000AA8E7E /* BiblewaypointTests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BiblewaypointTests;
+			sourceTree = "<group>";
+		};
+		7E6A1D682F7AC6E000AA8E7E /* BiblewaypointUITests */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BiblewaypointUITests;
+			sourceTree = "<group>";
+		};
+/* End PBXFileSystemSynchronizedRootGroup section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		7E6A1D472F7AC6DF00AA8E7E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E6A1D582F7AC6E000AA8E7E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E6A1D622F7AC6E000AA8E7E /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		7E6A1D412F7AC6DF00AA8E7E = {
+			isa = PBXGroup;
+			children = (
+				7E6A1D4C2F7AC6DF00AA8E7E /* Biblewaypoint */,
+				7E6A1D5E2F7AC6E000AA8E7E /* BiblewaypointTests */,
+				7E6A1D682F7AC6E000AA8E7E /* BiblewaypointUITests */,
+				7E6A1D4B2F7AC6DF00AA8E7E /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		7E6A1D4B2F7AC6DF00AA8E7E /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				7E6A1D4A2F7AC6DF00AA8E7E /* Biblewaypoint.app */,
+				7E6A1D5B2F7AC6E000AA8E7E /* BiblewaypointTests.xctest */,
+				7E6A1D652F7AC6E000AA8E7E /* BiblewaypointUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		7E6A1D492F7AC6DF00AA8E7E /* Biblewaypoint */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E6A1D6E2F7AC6E100AA8E7E /* Build configuration list for PBXNativeTarget "Biblewaypoint" */;
+			buildPhases = (
+				7E6A1D462F7AC6DF00AA8E7E /* Sources */,
+				7E6A1D472F7AC6DF00AA8E7E /* Frameworks */,
+				7E6A1D482F7AC6DF00AA8E7E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				7E6A1D4C2F7AC6DF00AA8E7E /* Biblewaypoint */,
+			);
+			name = Biblewaypoint;
+			packageProductDependencies = (
+			);
+			productName = Biblewaypoint;
+			productReference = 7E6A1D4A2F7AC6DF00AA8E7E /* Biblewaypoint.app */;
+			productType = "com.apple.product-type.application";
+		};
+		7E6A1D5A2F7AC6E000AA8E7E /* BiblewaypointTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E6A1D732F7AC6E100AA8E7E /* Build configuration list for PBXNativeTarget "BiblewaypointTests" */;
+			buildPhases = (
+				7E6A1D572F7AC6E000AA8E7E /* Sources */,
+				7E6A1D582F7AC6E000AA8E7E /* Frameworks */,
+				7E6A1D592F7AC6E000AA8E7E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7E6A1D5D2F7AC6E000AA8E7E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				7E6A1D5E2F7AC6E000AA8E7E /* BiblewaypointTests */,
+			);
+			name = BiblewaypointTests;
+			packageProductDependencies = (
+			);
+			productName = BiblewaypointTests;
+			productReference = 7E6A1D5B2F7AC6E000AA8E7E /* BiblewaypointTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		7E6A1D642F7AC6E000AA8E7E /* BiblewaypointUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 7E6A1D762F7AC6E100AA8E7E /* Build configuration list for PBXNativeTarget "BiblewaypointUITests" */;
+			buildPhases = (
+				7E6A1D612F7AC6E000AA8E7E /* Sources */,
+				7E6A1D622F7AC6E000AA8E7E /* Frameworks */,
+				7E6A1D632F7AC6E000AA8E7E /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7E6A1D672F7AC6E000AA8E7E /* PBXTargetDependency */,
+			);
+			fileSystemSynchronizedGroups = (
+				7E6A1D682F7AC6E000AA8E7E /* BiblewaypointUITests */,
+			);
+			name = BiblewaypointUITests;
+			packageProductDependencies = (
+			);
+			productName = BiblewaypointUITests;
+			productReference = 7E6A1D652F7AC6E000AA8E7E /* BiblewaypointUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		7E6A1D422F7AC6DF00AA8E7E /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2600;
+				LastUpgradeCheck = 2600;
+				TargetAttributes = {
+					7E6A1D492F7AC6DF00AA8E7E = {
+						CreatedOnToolsVersion = 26.0;
+					};
+					7E6A1D5A2F7AC6E000AA8E7E = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = 7E6A1D492F7AC6DF00AA8E7E;
+					};
+					7E6A1D642F7AC6E000AA8E7E = {
+						CreatedOnToolsVersion = 26.0;
+						TestTargetID = 7E6A1D492F7AC6DF00AA8E7E;
+					};
+				};
+			};
+			buildConfigurationList = 7E6A1D452F7AC6DF00AA8E7E /* Build configuration list for PBXProject "Biblewaypoint" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 7E6A1D412F7AC6DF00AA8E7E;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 7E6A1D4B2F7AC6DF00AA8E7E /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				7E6A1D492F7AC6DF00AA8E7E /* Biblewaypoint */,
+				7E6A1D5A2F7AC6E000AA8E7E /* BiblewaypointTests */,
+				7E6A1D642F7AC6E000AA8E7E /* BiblewaypointUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		7E6A1D482F7AC6DF00AA8E7E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E6A1D592F7AC6E000AA8E7E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E6A1D632F7AC6E000AA8E7E /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		7E6A1D462F7AC6DF00AA8E7E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E6A1D572F7AC6E000AA8E7E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		7E6A1D612F7AC6E000AA8E7E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		7E6A1D5D2F7AC6E000AA8E7E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7E6A1D492F7AC6DF00AA8E7E /* Biblewaypoint */;
+			targetProxy = 7E6A1D5C2F7AC6E000AA8E7E /* PBXContainerItemProxy */;
+		};
+		7E6A1D672F7AC6E000AA8E7E /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 7E6A1D492F7AC6DF00AA8E7E /* Biblewaypoint */;
+			targetProxy = 7E6A1D662F7AC6E000AA8E7E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		7E6A1D6F2F7AC6E100AA8E7E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Biblewaypoint/Biblewaypoint.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = G353JP756P;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Biblewaypoint/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.victorocampo.BibleWaypoint;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		7E6A1D702F7AC6E100AA8E7E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = Biblewaypoint/Biblewaypoint.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = G353JP756P;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = Biblewaypoint/Info.plist;
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.victorocampo.BibleWaypoint;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		7E6A1D712F7AC6E100AA8E7E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = G353JP756P;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		7E6A1D722F7AC6E100AA8E7E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = G353JP756P;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		7E6A1D742F7AC6E100AA8E7E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = G353JP756P;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.victorocampo.BibleWaypointTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Biblewaypoint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Biblewaypoint";
+			};
+			name = Debug;
+		};
+		7E6A1D752F7AC6E100AA8E7E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = G353JP756P;
+				GENERATE_INFOPLIST_FILE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.victorocampo.BibleWaypointTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Biblewaypoint.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Biblewaypoint";
+			};
+			name = Release;
+		};
+		7E6A1D772F7AC6E100AA8E7E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = G353JP756P;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.victorocampo.BibleWaypointUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Biblewaypoint;
+			};
+			name = Debug;
+		};
+		7E6A1D782F7AC6E100AA8E7E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = G353JP756P;
+				GENERATE_INFOPLIST_FILE = YES;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.victorocampo.BibleWaypointUITests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				STRING_CATALOG_GENERATE_SYMBOLS = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = NO;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Biblewaypoint;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		7E6A1D452F7AC6DF00AA8E7E /* Build configuration list for PBXProject "Biblewaypoint" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E6A1D712F7AC6E100AA8E7E /* Debug */,
+				7E6A1D722F7AC6E100AA8E7E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7E6A1D6E2F7AC6E100AA8E7E /* Build configuration list for PBXNativeTarget "Biblewaypoint" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E6A1D6F2F7AC6E100AA8E7E /* Debug */,
+				7E6A1D702F7AC6E100AA8E7E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7E6A1D732F7AC6E100AA8E7E /* Build configuration list for PBXNativeTarget "BiblewaypointTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E6A1D742F7AC6E100AA8E7E /* Debug */,
+				7E6A1D752F7AC6E100AA8E7E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		7E6A1D762F7AC6E100AA8E7E /* Build configuration list for PBXNativeTarget "BiblewaypointUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				7E6A1D772F7AC6E100AA8E7E /* Debug */,
+				7E6A1D782F7AC6E100AA8E7E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 7E6A1D422F7AC6DF00AA8E7E /* Project object */;
+}
