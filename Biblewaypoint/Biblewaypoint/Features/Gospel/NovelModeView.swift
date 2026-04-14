@@ -15,11 +15,13 @@ final class NovelModeViewModel {
     var phase: Phase = .stageDirection
     /// Words revealed so far for the active turn (used for overlapping fade-in).
     var revealedWords: [String] = []
-    /// After skip, show one `Text` instead of per-word fades so the line doesn’t flash.
+    /// After skip/back-navigation, show one `Text` instead of per-word fades.
     var usePlainDialogueBody: Bool = false
     var currentTurnIndex: Int = 0
-    var history: [DialogueTurn] = []
+    /// Furthest turn auto-play has reached — turns below this show full text when revisited.
+    private(set) var highWaterIndex: Int = 0
     var isComplete: Bool = false
+    var isPaused: Bool = false
 
     private var revealTask: Task<Void, Never>?
 
@@ -37,19 +39,27 @@ final class NovelModeViewModel {
         return story.turns[currentTurnIndex]
     }
 
-    var progress: Double {
-        guard !story.turns.isEmpty else { return 0 }
-        return Double(currentTurnIndex) / Double(story.turns.count)
+    /// Up to 2 upcoming turns shown as "peek" cards stacked behind the active card.
+    var peekTurns: [DialogueTurn] {
+        guard !isComplete else { return [] }
+        var result: [DialogueTurn] = []
+        for i in 1...2 {
+            let idx = currentTurnIndex + i
+            if idx < story.turns.count { result.append(story.turns[idx]) }
+        }
+        return result
     }
+
+    var canGoBack: Bool { currentTurnIndex > 0 && phase == .dialogue && !isComplete }
+    var canGoForward: Bool { currentTurnIndex < story.turns.count - 1 && phase == .dialogue && !isComplete }
 
     // MARK: Lifecycle
 
     func start() {
-        Task {
+        revealTask = Task {
             try? await Task.sleep(for: .seconds(5))
-            withAnimation(.easeInOut(duration: 0.8)) {
-                phase = .dialogue
-            }
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeInOut(duration: 0.8)) { phase = .dialogue }
             await revealCurrentTurn()
         }
     }
@@ -61,58 +71,95 @@ final class NovelModeViewModel {
     // MARK: Pacing engine — ~130 WPM
 
     private func revealCurrentTurn() async {
-        guard let turn = currentTurn else { return }
+        guard let turn = currentTurn, !isPaused else { return }
         let words = turn.text.split(separator: " ").map(String.init)
         revealedWords = []
         usePlainDialogueBody = false
 
-        // Pacing: interval between new words; each word’s fade is longer so fades overlap.
+        // Pacing: interval between new words; each word's fade is longer so fades overlap.
         let msPerWord: Double = turn.speaker == .jesus ? 300 : 245
 
         for word in words {
             guard !Task.isCancelled else { return }
             var transaction = Transaction()
             transaction.animation = nil
-            withTransaction(transaction) {
-                revealedWords.append(word)
-            }
+            withTransaction(transaction) { revealedWords.append(word) }
             await Task.yield()
             try? await Task.sleep(for: .milliseconds(msPerWord))
         }
 
-        // Pause at end of turn before advancing
         try? await Task.sleep(for: .seconds(1.4))
         advance()
     }
 
     private func advance() {
-        guard let turn = currentTurn else { return }
-
+        guard !isPaused else { return }
         if currentTurnIndex < story.turns.count - 1 {
-            withAnimation(.spring(response: 0.62, dampingFraction: 0.88)) {
-                history.append(turn)
-                if history.count > 3 { history.removeFirst() }
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
                 currentTurnIndex += 1
+                highWaterIndex = max(highWaterIndex, currentTurnIndex)
                 revealedWords = []
                 usePlainDialogueBody = false
             }
-            Task { await revealCurrentTurn() }
+            revealTask = Task { await revealCurrentTurn() }
         } else {
-            withAnimation(.easeIn(duration: 0.55)) {
-                isComplete = true
-            }
+            withAnimation(.easeIn(duration: 0.55)) { isComplete = true }
         }
     }
 
-    /// Called when user taps anywhere during reveal — skips to full text of current turn.
-    func skipToEndOfTurn() {
+    // MARK: User Actions
+
+    /// Tap on the active card — skips word-reveal and auto-advances.
+    func skipCurrentTurn() {
         guard let turn = currentTurn, !isComplete else { return }
         revealTask?.cancel()
         revealedWords = turn.text.split(separator: " ").map(String.init)
         usePlainDialogueBody = true
-        Task {
+        revealTask = Task {
             try? await Task.sleep(for: .seconds(0.8))
             advance()
+        }
+    }
+
+    /// Navigate to the previous card — shows full text, pauses auto-play.
+    func navigateBack() {
+        guard canGoBack else { return }
+        revealTask?.cancel()
+        withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
+            currentTurnIndex -= 1
+        }
+        revealedWords = story.turns[currentTurnIndex].text.split(separator: " ").map(String.init)
+        usePlainDialogueBody = true
+        isPaused = true
+    }
+
+    /// Navigate forward. Already-seen turns show full text instantly; unseen turns skip the current reveal.
+    func navigateForward() {
+        guard canGoForward else { return }
+        if currentTurnIndex < highWaterIndex {
+            // Already seen — jump with full text, no re-animation
+            revealTask?.cancel()
+            withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
+                currentTurnIndex += 1
+                revealedWords = story.turns[currentTurnIndex].text.split(separator: " ").map(String.init)
+                usePlainDialogueBody = true
+            }
+        } else {
+            // At the frontier — skip current reveal then auto-advance
+            skipCurrentTurn()
+        }
+    }
+
+    /// Toggle auto-play pause. Unpausing restarts the word reveal for the current turn.
+    func togglePause() {
+        isPaused.toggle()
+        if !isPaused {
+            revealedWords = []
+            usePlainDialogueBody = false
+            revealTask?.cancel()
+            revealTask = Task { await revealCurrentTurn() }
+        } else {
+            revealTask?.cancel()
         }
     }
 }
@@ -141,36 +188,30 @@ struct NovelModeView: View {
     }
 
     var body: some View {
-        ZStack {
+        VStack(spacing: 0) {
+            closeButton
+                .padding(.top, 12)
+
+            if viewModel.phase == .stageDirection {
+                stageDirectionView(theme: backgroundTheme)
+                    .transition(.opacity)
+            } else {
+                cardStackView
+                    .transition(.opacity)
+            }
+        }
+        // Single horizontal gutter — applies uniformly to all content.
+        .padding(.horizontal, Self.horizontalGutter)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+        .background {
             NovelBackground(
                 theme: backgroundTheme,
                 isPulsing: viewModel.phase == .dialogue
             )
-                .ignoresSafeArea()
-
-            VStack(spacing: 0) {
-                closeButton
-                    .padding(.top, 12)
-                    .padding(.horizontal, Self.horizontalGutter)
-
-                if viewModel.phase == .stageDirection {
-                    stageDirectionView(theme: backgroundTheme)
-                        .padding(.horizontal, Self.horizontalGutter)
-                        .transition(.opacity)
-                } else {
-                    dialogueView
-                        .transition(.opacity)
-                }
-            }
-            .frame(maxWidth: .infinity)
+            .ignoresSafeArea()
         }
         .onAppear { viewModel.start() }
         .onDisappear { viewModel.cancel() }
-        .onTapGesture {
-            if viewModel.phase == .dialogue && !viewModel.isComplete {
-                viewModel.skipToEndOfTurn()
-            }
-        }
     }
 
     // MARK: Close
@@ -234,112 +275,121 @@ struct NovelModeView: View {
         }
     }
 
-    // MARK: Dialogue
+    // MARK: Card Stack
 
-    private var dialogueView: some View {
+    private var cardStackView: some View {
         VStack(spacing: 0) {
-            ScrollViewReader { proxy in
-                ScrollView {
-                    LazyVStack(spacing: 14) {
-                        // Ghost stack — previous turns, faded into background
-                        ForEach(viewModel.history) { turn in
-                            DialogueBubbleView(
-                                turn: turn,
-                                bodyContent: .plain(turn.text),
-                                isGhost: true,
-                                showCursor: false
-                            )
-                            .id("ghost_\(turn.id)")
-                            .transition(.asymmetric(
-                                insertion: .opacity.combined(with: .offset(y: 6)),
-                                removal: .opacity
-                            ))
-                        }
+            Spacer(minLength: WaypointTheme.Spacing.s6)
 
-                        // Active turn
-                        if let current = viewModel.currentTurn, !viewModel.isComplete {
-                            DialogueBubbleView(
-                                turn: current,
-                                bodyContent: viewModel.usePlainDialogueBody
-                                    ? .plain(current.text)
-                                    : .fadingWords(viewModel.revealedWords),
-                                isGhost: false,
-                                showCursor: true
-                            )
-                            .id("active_\(current.id)_\(viewModel.currentTurnIndex)")
-                            .transition(.asymmetric(
-                                insertion: .opacity.combined(with: .offset(y: 10)),
-                                removal: .opacity.combined(with: .offset(y: -6))
-                            ))
-                        }
-
-                        // Reflection prompts
-                        if viewModel.isComplete {
-                            reflectionView
-                                .id("reflection")
-                                .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
-
-                        // Invisible scroll target always at the bottom
-                        Color.clear.frame(height: 1).id("scroll_bottom")
-                    }
-                    .padding(.vertical, WaypointTheme.Spacing.s6)
-                    .padding(.horizontal, NovelModeView.horizontalGutter)
+            ZStack(alignment: .top) {
+                // Peek card: 2 positions ahead (furthest back in stack)
+                if viewModel.peekTurns.count >= 2 {
+                    peekCard(for: viewModel.peekTurns[1])
+                        .scaleEffect(0.90, anchor: .top)
+                        .offset(y: 20)
+                        .opacity(0.28)
                 }
-                .scrollIndicators(.hidden)
-                .defaultScrollAnchor(.bottom)
-                // Keep bottom in view as each word is revealed
-                .onChange(of: viewModel.revealedWords.count) { _, _ in
-                    proxy.scrollTo("scroll_bottom", anchor: .bottom)
+                // Peek card: 1 position ahead (middle of stack)
+                if viewModel.peekTurns.count >= 1 {
+                    peekCard(for: viewModel.peekTurns[0])
+                        .scaleEffect(0.95, anchor: .top)
+                        .offset(y: 10)
+                        .opacity(0.55)
                 }
-                // Jump to bottom when a new turn begins
-                .onChange(of: viewModel.currentTurnIndex) { _, _ in
-                    proxy.scrollTo("scroll_bottom", anchor: .bottom)
+                // Active card (front of stack) — tap to skip reveal
+                if let current = viewModel.currentTurn, !viewModel.isComplete {
+                    DialogueBubbleView(
+                        turn: current,
+                        bodyContent: viewModel.usePlainDialogueBody
+                            ? .plain(current.text)
+                            : .fadingWords(viewModel.revealedWords),
+                        isGhost: false,
+                        showCursor: !viewModel.usePlainDialogueBody && !viewModel.isPaused
+                    )
+                    .id(viewModel.currentTurnIndex)
+                    .transition(.opacity)
+                    .onTapGesture { viewModel.skipCurrentTurn() }
                 }
-                // Jump to reflection prompts when story ends
-                .onChange(of: viewModel.isComplete) { _, complete in
-                    if complete {
-                        withAnimation {
-                            proxy.scrollTo("scroll_bottom", anchor: .bottom)
-                        }
-                    }
+                // Reflection view when story ends
+                if viewModel.isComplete {
+                    reflectionView
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
                 }
             }
+            .frame(maxWidth: .infinity)
+            // Extra bottom padding so peek cards peek out below the active card
+            .padding(.bottom, 34)
+            .animation(.spring(response: 0.55, dampingFraction: 0.82), value: viewModel.currentTurnIndex)
+            .animation(.easeIn(duration: 0.55), value: viewModel.isComplete)
+
+            Spacer(minLength: WaypointTheme.Spacing.s4)
 
             if !viewModel.isComplete {
-                progressBar
-                    .padding(.horizontal, Self.horizontalGutter)
+                navigationBar
                     .padding(.bottom, WaypointTheme.Spacing.s6)
-                    .padding(.top, WaypointTheme.Spacing.s3)
+                    .padding(.top, WaypointTheme.Spacing.s2)
             }
         }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    // MARK: Progress
+    /// Renders the bubble shell (speaker label + styled background) for an upcoming turn — no text.
+    private func peekCard(for turn: DialogueTurn) -> some View {
+        DialogueBubbleView(
+            turn: turn,
+            bodyContent: .plain(""),
+            isGhost: false,
+            showCursor: false
+        )
+        .allowsHitTesting(false)
+    }
 
-    private var progressBar: some View {
-        VStack(spacing: 8) {
-            HStack(spacing: 5) {
+    // MARK: Navigation Bar
+
+    private var navigationBar: some View {
+        HStack(spacing: WaypointTheme.Spacing.s3) {
+            // Back
+            Button(action: viewModel.navigateBack) {
+                Image(systemName: "chevron.left")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(viewModel.canGoBack ? NovelTheme.gold : NovelTheme.gold.opacity(0.22))
+                    .frame(width: 38, height: 38)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!viewModel.canGoBack)
+
+            // Progress dots
+            HStack(spacing: 4) {
                 ForEach(Array(story.turns.enumerated()), id: \.offset) { index, _ in
                     Capsule()
                         .fill(progressColor(index: index))
-                        .frame(width: index == viewModel.currentTurnIndex ? 36 : 20, height: 3)
-                        .shadow(
-                            color: index == viewModel.currentTurnIndex ? NovelTheme.gold.opacity(0.6) : .clear,
-                            radius: 6
-                        )
+                        .frame(width: index == viewModel.currentTurnIndex ? 20 : 5, height: 3)
                         .animation(.spring(response: 0.4, dampingFraction: 0.7), value: viewModel.currentTurnIndex)
                 }
             }
+            .frame(maxWidth: .infinity)
 
-            Text("\(viewModel.currentTurnIndex + 1) of \(story.turns.count)")
-                .font(.system(size: 11, weight: .medium))
-                .foregroundStyle(NovelTheme.textDim)
-                .tracking(0.5)
+            // Pause / Play
+            Button(action: viewModel.togglePause) {
+                Image(systemName: viewModel.isPaused ? "play.fill" : "pause.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(NovelTheme.gold)
+                    .frame(width: 38, height: 38)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .buttonStyle(.plain)
 
-            Text("Tap anywhere to skip ahead")
-                .font(.system(size: 11, weight: .regular))
-                .foregroundStyle(NovelTheme.textDim.opacity(0.6))
+            // Forward / Skip
+            Button(action: viewModel.navigateForward) {
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(viewModel.canGoForward ? NovelTheme.gold : NovelTheme.gold.opacity(0.22))
+                    .frame(width: 38, height: 38)
+                    .background(.ultraThinMaterial, in: Circle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!viewModel.canGoForward)
         }
     }
 
