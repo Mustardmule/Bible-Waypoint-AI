@@ -259,7 +259,8 @@ struct MomentDeckView: View {
         case .gospel(let story):
             onOpenGospel(story)
         case .scripture, .prayer, .story:
-            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+            // Slightly slower spring so the hero `matchedGeometryEffect` read as a clear morph, not a snap.
+            withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
                 expandedHero = DeckCardHeroInfo(card: card, heroID: heroID(for: loopIndex))
             }
         }
@@ -390,7 +391,7 @@ private struct MomentCardView: View {
                     .strokeBorder(borderColor, lineWidth: 1)
             )
             // Geometry on the card shape; shadow after so the morph tracks the rounded rect (hero pattern).
-            .matchedGeometryEffect(id: heroID, in: heroNamespace, properties: .frame, isSource: true)
+            .matchedGeometryEffect(id: heroID, in: heroNamespace, properties: .frame, anchor: .topLeading, isSource: true)
             .shadow(color: shadowColor, radius: 14, x: 0, y: 5)
             .opacity(isExpanded ? 0 : 1)
 

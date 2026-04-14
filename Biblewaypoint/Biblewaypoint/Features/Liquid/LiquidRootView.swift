@@ -127,14 +127,6 @@ struct LiquidRootView: View {
                 }
             )
         }
-        // Deck card expand — hero geometry transition (no `.transition` on this container:
-        // a full-overlay opacity transition masks `matchedGeometryEffect` and reads as a modal.)
-        .overlay {
-            if let hero = expandedDeckHero {
-                deckExpandedOverlay(hero: hero)
-                    .zIndex(20)
-            }
-        }
         .sheet(item: $favoriteMomentCard) { card in
             NavigationStack {
                 ScrollView {
@@ -357,66 +349,78 @@ struct LiquidRootView: View {
     }
 
     private func idleColumn(preludePrompt: String?) -> some View {
-        ScrollView {
-            VStack(spacing: WaypointTheme.Spacing.s6) {
-                // Moment deck carousel
-                if !session.momentCards.isEmpty || session.isLoadingHomeContent {
-                    MomentDeckView(
-                        greeting: greetingText,
-                        subtitle: session.isLoadingHomeContent
-                            ? "Preparing your moments…"
-                            : "Here are your moments for now",
-                        cards: session.momentCards,
-                        onOpenGospel: { story in
-                            session.activeGospelStory = story
-                        },
-                        favoriteIds: favoriteDedupeKeys,
-                        onToggleFavorite: { card in
-                            try? FavoriteActions.toggleDeckCard(card, context: modelContext)
-                        },
-                        heroNamespace: deckHeroNamespace,
-                        expandedHero: $expandedDeckHero
-                    )
-                    .padding(.top, WaypointTheme.Spacing.s4)
-                }
-
-                IdleInputView(
-                    isCompressed: false,
-                    text: $composerText,
-                    suggestions: session.suggestionChips,
-                    headlineTitle: session.momentCards.isEmpty ? session.homeOpeningTitle : "Share what you're going through",
-                    subtitle: session.momentCards.isEmpty ? session.homeSubtitle : "Or type freely below",
-                    isLoadingHome: session.isLoadingHomeContent && session.momentCards.isEmpty,
-                    preludePrompt: preludePrompt,
-                    voiceListening: speech.isListening,
-                    ambientCards: [],
-                    useHomeDeckBottomCTA: !session.momentCards.isEmpty,
-                    onVoiceMicTap: voiceToggle,
-                    onSubmit: { submitFromIdle(prelude: preludePrompt) },
-                    onChip: { chip in
-                        guard let p = prefRows.first else { return }
-                        session.submit(
-                            rawInput: chip,
-                            profile: profileRows.first,
-                            preferences: p,
-                            modelContext: modelContext,
-                            lastMoment: moments.first,
-                            momentCount: moments.count,
-                            skipClarification: true
+        // ZStack co-locates the deck with the hero overlay so `matchedGeometryEffect` shares
+        // a coordinate space with the carousel (overlay on the root chain was often invisible).
+        ZStack(alignment: .top) {
+            ScrollView {
+                VStack(spacing: WaypointTheme.Spacing.s6) {
+                    // Moment deck carousel
+                    if !session.momentCards.isEmpty || session.isLoadingHomeContent {
+                        MomentDeckView(
+                            greeting: greetingText,
+                            subtitle: session.isLoadingHomeContent
+                                ? "Preparing your moments…"
+                                : "Here are your moments for now",
+                            cards: session.momentCards,
+                            onOpenGospel: { story in
+                                session.activeGospelStory = story
+                            },
+                            favoriteIds: favoriteDedupeKeys,
+                            onToggleFavorite: { card in
+                                try? FavoriteActions.toggleDeckCard(card, context: modelContext)
+                            },
+                            heroNamespace: deckHeroNamespace,
+                            expandedHero: $expandedDeckHero
                         )
-                        composerText = ""
-                    },
-                    onAmbientCard: nil,
-                    onJustRead: {
-                        readModeOpenAt = nil
-                        session.showReadMode = true
+                        .padding(.top, WaypointTheme.Spacing.s4)
                     }
-                )
+
+                    IdleInputView(
+                        isCompressed: false,
+                        text: $composerText,
+                        suggestions: session.suggestionChips,
+                        headlineTitle: session.momentCards.isEmpty ? session.homeOpeningTitle : "Share what you're going through",
+                        subtitle: session.momentCards.isEmpty ? session.homeSubtitle : "Or type freely below",
+                        isLoadingHome: session.isLoadingHomeContent && session.momentCards.isEmpty,
+                        preludePrompt: preludePrompt,
+                        voiceListening: speech.isListening,
+                        ambientCards: [],
+                        useHomeDeckBottomCTA: !session.momentCards.isEmpty,
+                        onVoiceMicTap: voiceToggle,
+                        onSubmit: { submitFromIdle(prelude: preludePrompt) },
+                        onChip: { chip in
+                            guard let p = prefRows.first else { return }
+                            session.submit(
+                                rawInput: chip,
+                                profile: profileRows.first,
+                                preferences: p,
+                                modelContext: modelContext,
+                                lastMoment: moments.first,
+                                momentCount: moments.count,
+                                skipClarification: true
+                            )
+                            composerText = ""
+                        },
+                        onAmbientCard: nil,
+                        onJustRead: {
+                            readModeOpenAt = nil
+                            session.showReadMode = true
+                        }
+                    )
+                }
+                .padding(.bottom, 28)
             }
-            .padding(.bottom, 28)
+            .scrollIndicators(.hidden)
+            .scrollDismissesKeyboard(.interactively)
+            .scrollDisabled(expandedDeckHero != nil)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+
+            if let hero = expandedDeckHero {
+                deckExpandedOverlay(hero: hero)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .zIndex(20)
+            }
         }
-        .scrollIndicators(.hidden)
-        .scrollDismissesKeyboard(.interactively)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -646,7 +650,7 @@ struct LiquidRootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(expandedCardBackground(for: hero.card))
             .clipShape(RoundedRectangle(cornerRadius: WaypointTheme.Radius.large, style: .continuous))
-            .matchedGeometryEffect(id: hero.heroID, in: deckHeroNamespace, properties: .frame, isSource: false)
+            .matchedGeometryEffect(id: hero.heroID, in: deckHeroNamespace, properties: .frame, anchor: .topLeading, isSource: false)
             .shadow(color: .black.opacity(0.22), radius: 28, x: 0, y: 12)
             .padding(.horizontal, 16)
             .padding(.vertical, 56)
