@@ -17,14 +17,12 @@ struct LiquidRootView: View {
     @State private var composerText = ""
     @State private var scriptureDeepLink: (bookName: String, chapter: Int)?
     @State private var speechErrorAlert: String?
-    /// Hero info for the deck card currently expanded in-place (nil = none).
-    @State private var expandedDeckHero: DeckCardHeroInfo? = nil
+    /// Deck card tapped from the carousel — presented as a sheet.
+    @State private var expandedDeckCard: MomentCard? = nil
     /// Saved deck / prayer / scripture card opened from Favorites (not necessarily on the current deck).
     @State private var favoriteMomentCard: MomentCard?
     /// When non-nil, Read opens here (e.g. from a favorited chapter).
     @State private var readModeOpenAt: (bookName: String, chapter: Int)?
-
-    @Namespace private var deckHeroNamespace
 
     var body: some View {
         @Bindable var session = session
@@ -127,30 +125,12 @@ struct LiquidRootView: View {
                 }
             )
         }
+        // Deck card sheet — used by both carousel taps and favorites
+        .sheet(item: $expandedDeckCard) { card in
+            momentCardSheet(card: card, onDismiss: { expandedDeckCard = nil })
+        }
         .sheet(item: $favoriteMomentCard) { card in
-            NavigationStack {
-                ScrollView {
-                    MomentCardDetailScrollContent(card: card) { ref in
-                        if let p = ScriptureBookChapterParser.parse(ref) {
-                            scriptureDeepLink = p
-                        }
-                    }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, WaypointTheme.Spacing.s6)
-                    .padding(.vertical, WaypointTheme.Spacing.s4)
-                }
-                .frame(maxWidth: .infinity)
-                .background(WaypointTheme.amberBackgroundGradient.ignoresSafeArea())
-                .navigationBarTitleDisplayMode(.inline)
-                .toolbar {
-                    ToolbarItem(placement: .cancellationAction) {
-                        Button("Done") { favoriteMomentCard = nil }
-                    }
-                }
-                .navigationDestination(for: StoryCard.self) { story in
-                    storyPushDestination(story: story)
-                }
-            }
+            momentCardSheet(card: card, onDismiss: { favoriteMomentCard = nil })
         }
         .task {
             seedIfNeeded()
@@ -349,84 +329,66 @@ struct LiquidRootView: View {
     }
 
     private func idleColumn(preludePrompt: String?) -> some View {
-        // ZStack co-locates the deck with the hero overlay so `matchedGeometryEffect` shares
-        // a coordinate space with the carousel (overlay on the root chain was often invisible).
-        ZStack(alignment: .top) {
-            ScrollView {
-                VStack(spacing: WaypointTheme.Spacing.s6) {
-                    // Moment deck carousel
-                    if !session.momentCards.isEmpty || session.isLoadingHomeContent {
-                        MomentDeckView(
-                            greeting: greetingText,
-                            subtitle: session.isLoadingHomeContent
-                                ? "Preparing your moments…"
-                                : "Here are your moments for now",
-                            cards: session.momentCards,
-                            onOpenGospel: { story in
-                                session.activeGospelStory = story
-                            },
-                            favoriteIds: favoriteDedupeKeys,
-                            onToggleFavorite: { card in
-                                try? FavoriteActions.toggleDeckCard(card, context: modelContext)
-                            },
-                            heroNamespace: deckHeroNamespace,
-                            expandedHero: $expandedDeckHero
-                        )
-                        .padding(.top, WaypointTheme.Spacing.s4)
-                    }
-
-                    IdleInputView(
-                        isCompressed: false,
-                        text: $composerText,
-                        suggestions: session.suggestionChips,
-                        headlineTitle: session.momentCards.isEmpty ? session.homeOpeningTitle : "Share what you're going through",
-                        subtitle: session.momentCards.isEmpty ? session.homeSubtitle : "Or type freely below",
-                        isLoadingHome: session.isLoadingHomeContent && session.momentCards.isEmpty,
-                        preludePrompt: preludePrompt,
-                        voiceListening: speech.isListening,
-                        ambientCards: [],
-                        useHomeDeckBottomCTA: !session.momentCards.isEmpty,
-                        onVoiceMicTap: voiceToggle,
-                        onSubmit: { submitFromIdle(prelude: preludePrompt) },
-                        onChip: { chip in
-                            guard let p = prefRows.first else { return }
-                            session.submit(
-                                rawInput: chip,
-                                profile: profileRows.first,
-                                preferences: p,
-                                modelContext: modelContext,
-                                lastMoment: moments.first,
-                                momentCount: moments.count,
-                                skipClarification: true
-                            )
-                            composerText = ""
+        ScrollView {
+            VStack(spacing: WaypointTheme.Spacing.s6) {
+                if !session.momentCards.isEmpty || session.isLoadingHomeContent {
+                    MomentDeckView(
+                        greeting: greetingText,
+                        subtitle: session.isLoadingHomeContent
+                            ? "Preparing your moments…"
+                            : "Here are your moments for now",
+                        cards: session.momentCards,
+                        onOpenGospel: { story in
+                            session.activeGospelStory = story
                         },
-                        onAmbientCard: nil,
-                        onJustRead: {
-                            readModeOpenAt = nil
-                            session.showReadMode = true
+                        onOpenCard: { card in
+                            expandedDeckCard = card
+                        },
+                        favoriteIds: favoriteDedupeKeys,
+                        onToggleFavorite: { card in
+                            try? FavoriteActions.toggleDeckCard(card, context: modelContext)
                         }
                     )
+                    .padding(.top, WaypointTheme.Spacing.s4)
                 }
-                .padding(.bottom, 28)
-            }
-            .scrollIndicators(.hidden)
-            .scrollDismissesKeyboard(.interactively)
-            .scrollDisabled(expandedDeckHero != nil)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
 
-            if let hero = expandedDeckHero {
-                deckExpandedOverlay(hero: hero)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                    .zIndex(20)
-                    // Outer container must not fade — only inner views control their own transitions.
-                    .transition(.identity)
+                IdleInputView(
+                    isCompressed: false,
+                    text: $composerText,
+                    suggestions: session.suggestionChips,
+                    headlineTitle: session.momentCards.isEmpty ? session.homeOpeningTitle : "Share what you're going through",
+                    subtitle: session.momentCards.isEmpty ? session.homeSubtitle : "Or type freely below",
+                    isLoadingHome: session.isLoadingHomeContent && session.momentCards.isEmpty,
+                    preludePrompt: preludePrompt,
+                    voiceListening: speech.isListening,
+                    ambientCards: [],
+                    useHomeDeckBottomCTA: !session.momentCards.isEmpty,
+                    onVoiceMicTap: voiceToggle,
+                    onSubmit: { submitFromIdle(prelude: preludePrompt) },
+                    onChip: { chip in
+                        guard let p = prefRows.first else { return }
+                        session.submit(
+                            rawInput: chip,
+                            profile: profileRows.first,
+                            preferences: p,
+                            modelContext: modelContext,
+                            lastMoment: moments.first,
+                            momentCount: moments.count,
+                            skipClarification: true
+                        )
+                        composerText = ""
+                    },
+                    onAmbientCard: nil,
+                    onJustRead: {
+                        readModeOpenAt = nil
+                        session.showReadMode = true
+                    }
+                )
             }
+            .padding(.bottom, 28)
         }
-        // Drive animation from the state owner. `withAnimation` in the child doesn't survive
-        // the async parent re-render triggered by the binding write — implicit animation on
-        // the ZStack ensures the hero morph fires reliably.
-        .animation(.spring(response: 0.58, dampingFraction: 0.86), value: expandedDeckHero)
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -592,93 +554,34 @@ struct LiquidRootView: View {
         }
     }
 
-    // MARK: - Deck card hero expand overlay
+    // MARK: - Shared moment card sheet
 
     @ViewBuilder
-    private func deckExpandedOverlay(hero: DeckCardHeroInfo) -> some View {
-        ZStack {
-            // Dimmed backdrop only — separate opacity transition so it doesn’t fight the geometry morph.
-            Color.black.opacity(0.45)
-                .ignoresSafeArea()
-                .transition(.opacity)
-                .onTapGesture {
-                    expandedDeckHero = nil
+    private func momentCardSheet(card: MomentCard, onDismiss: @escaping () -> Void) -> some View {
+        NavigationStack {
+            ScrollView {
+                MomentCardDetailScrollContent(card: card) { ref in
+                    if let p = ScriptureBookChapterParser.parse(ref) {
+                        onDismiss()
+                        scriptureDeepLink = p
+                    }
                 }
-
-            // Expanded card panel: `matchedGeometryEffect` on the same shape layer as the deck card
-            // (background + clip) before shadow, matching Medium / WWDC hero patterns.
-            VStack(spacing: 0) {
-                // Close button row
-                HStack {
-                    Spacer()
-                    Button {
-                        expandedDeckHero = nil
-                    } label: {
-                        Image(systemName: "xmark.circle.fill")
-                            .font(.system(size: 26))
-                            .symbolRenderingMode(.hierarchical)
-                            .foregroundStyle(WaypointTheme.textSecondary)
-                    }
-                    .buttonStyle(.plain)
-                }
-                .padding(.horizontal, 20)
-                .padding(.top, 16)
-                .padding(.bottom, 4)
-
-                // Scrollable detail content with NavigationStack for related-story push
-                NavigationStack {
-                    ScrollView {
-                        MomentCardDetailScrollContent(card: hero.card) { ref in
-                            if let p = ScriptureBookChapterParser.parse(ref) {
-                                expandedDeckHero = nil
-                                scriptureDeepLink = p
-                            }
-                        }
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding(.horizontal, WaypointTheme.Spacing.s6)
-                        .padding(.vertical, WaypointTheme.Spacing.s4)
-                    }
-                    .frame(maxWidth: .infinity)
-                    .background(Color.clear)
-                    .scrollIndicators(.hidden)
-                    .toolbar(.hidden, for: .navigationBar)
-                    .navigationDestination(for: StoryCard.self) { story in
-                        storyPushDestination(story: story)
-                    }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.horizontal, WaypointTheme.Spacing.s6)
+                .padding(.vertical, WaypointTheme.Spacing.s4)
+            }
+            .frame(maxWidth: .infinity)
+            .background(WaypointTheme.amberBackgroundGradient.ignoresSafeArea())
+            .scrollIndicators(.hidden)
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") { onDismiss() }
                 }
             }
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-            .background(expandedCardBackground(for: hero.card))
-            .clipShape(RoundedRectangle(cornerRadius: WaypointTheme.Radius.large, style: .continuous))
-            // .identity suppresses SwiftUI's default fade-in/out so only matchedGeometryEffect
-            // drives the animation — without this the panel fades in like a modal sheet.
-            .matchedGeometryEffect(id: hero.heroID, in: deckHeroNamespace, properties: .frame, isSource: false)
-            .transition(.identity)
-            .shadow(color: .black.opacity(0.22), radius: 28, x: 0, y: 12)
-            .padding(.horizontal, 16)
-            .padding(.vertical, 56)
-        }
-    }
-
-    /// Card-type–matched background so the geometry morph looks seamless.
-    @ViewBuilder
-    private func expandedCardBackground(for card: MomentCard) -> some View {
-        switch card {
-        case .gospel:
-            LinearGradient(
-                colors: [
-                    Color(red: 0.99, green: 0.97, blue: 0.90),
-                    Color(red: 0.97, green: 0.94, blue: 0.82),
-                ],
-                startPoint: .topLeading,
-                endPoint: .bottomTrailing
-            )
-        case .scripture:
-            Color(red: 0.93, green: 0.96, blue: 1.00)
-        case .prayer:
-            Color(red: 0.95, green: 0.93, blue: 0.99)
-        case .story:
-            Color(red: 0.97, green: 0.95, blue: 0.91)
+            .navigationDestination(for: StoryCard.self) { story in
+                storyPushDestination(story: story)
+            }
         }
     }
 

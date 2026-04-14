@@ -69,14 +69,6 @@ enum MomentCard: Identifiable, Equatable {
     }
 }
 
-// MARK: - Hero expand info (passed between MomentDeckView ↔ LiquidRootView)
-
-struct DeckCardHeroInfo: Equatable {
-    let card: MomentCard
-    /// Unique namespace key for the expand transition — encodes loop position to avoid duplicate ids.
-    let heroID: String
-}
-
 // MARK: - Deck View
 
 struct MomentDeckView: View {
@@ -84,12 +76,9 @@ struct MomentDeckView: View {
     let subtitle: String
     let cards: [MomentCard]
     let onOpenGospel: (GospelStory) -> Void
+    let onOpenCard: (MomentCard) -> Void
     let favoriteIds: Set<String>
     let onToggleFavorite: (MomentCard) -> Void
-    /// Shared namespace from LiquidRootView — must match the one used for the expanded overlay.
-    let heroNamespace: Namespace.ID
-    /// Bound to parent: set when a non-gospel card is tapped, cleared when the overlay is dismissed.
-    @Binding var expandedHero: DeckCardHeroInfo?
 
     @State private var scrollPosition: Int? = nil
     @State private var currentIndex: Int = 0
@@ -152,10 +141,7 @@ struct MomentDeckView: View {
                                     cardHeight: deckHeight,
                                     cardWidth: cardWidth,
                                     isSaved: favoriteIds.contains(item.card.id),
-                                    expandedHeroID: expandedHero?.heroID,
-                                    heroID: heroID(for: item.loopIndex),
-                                    heroNamespace: heroNamespace,
-                                    onTap: { handleTap(item.card, loopIndex: item.loopIndex) },
+                                    onTap: { handleTap(item.card) },
                                     onFloatingAdvance: {
                                         advanceScroll(from: item.loopIndex, proxy: proxy)
                                     },
@@ -209,10 +195,6 @@ struct MomentDeckView: View {
         }
     }
 
-    private func heroID(for loopIndex: Int) -> String {
-        "deck_hero_\(loopIndex)"
-    }
-
     private func advanceScroll(from loopIndex: Int, proxy: ScrollViewProxy) {
         withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
             scrollPosition = loopIndex + 1
@@ -254,15 +236,12 @@ struct MomentDeckView: View {
 
     // MARK: - Routing
 
-    private func handleTap(_ card: MomentCard, loopIndex: Int) {
+    private func handleTap(_ card: MomentCard) {
         switch card {
         case .gospel(let story):
             onOpenGospel(story)
         case .scripture, .prayer, .story:
-            // No withAnimation here — parent owns the animation via .animation(value: expandedDeckHero)
-            // on the idleColumn ZStack. withAnimation on a child binding write doesn't survive
-            // the async parent re-render and was causing the morph to appear unanimated.
-            expandedHero = DeckCardHeroInfo(card: card, heroID: heroID(for: loopIndex))
+            onOpenCard(card)
         }
     }
 }
@@ -274,17 +253,10 @@ private struct MomentCardView: View {
     let cardHeight: CGFloat
     let cardWidth: CGFloat
     let isSaved: Bool
-    /// The heroID of whichever card is currently expanded (nil when none).
-    let expandedHeroID: String?
-    /// This card instance's unique hero id.
-    let heroID: String
-    let heroNamespace: Namespace.ID
     let onTap: () -> Void
     /// Right-edge chevron: advance to next card in carousel.
     let onFloatingAdvance: () -> Void
     let onSave: () -> Void
-
-    private var isExpanded: Bool { expandedHeroID == heroID }
 
     /// Upper card region; action row occupies the remaining ~100 pt.
     private var tapAreaHeight: CGFloat {
@@ -390,12 +362,9 @@ private struct MomentCardView: View {
                 RoundedRectangle(cornerRadius: WaypointTheme.Radius.large, style: .continuous)
                     .strokeBorder(borderColor, lineWidth: 1)
             )
-            // Geometry on the card shape; shadow after so the morph tracks the rounded rect (hero pattern).
-            .matchedGeometryEffect(id: heroID, in: heroNamespace, properties: .frame, isSource: true)
             .shadow(color: shadowColor, radius: 14, x: 0, y: 5)
-            .opacity(isExpanded ? 0 : 1)
 
-            // Floating advance chevron — hidden while this card is expanded
+            // Floating advance chevron
             Button(action: onFloatingAdvance) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 15, weight: .semibold))
@@ -410,7 +379,6 @@ private struct MomentCardView: View {
             .buttonStyle(.plain)
             .padding(.trailing, 6)
             .accessibilityLabel("Next moment")
-            .opacity(isExpanded ? 0 : 1)
         }
     }
 
