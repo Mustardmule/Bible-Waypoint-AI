@@ -282,42 +282,20 @@ struct NovelModeView: View {
             Spacer(minLength: WaypointTheme.Spacing.s6)
 
             ZStack(alignment: .top) {
-                // Peek card: 2 positions ahead (furthest back in stack)
-                if viewModel.peekTurns.count >= 2 {
-                    peekCard(for: viewModel.peekTurns[1])
-                        .scaleEffect(0.90, anchor: .top)
-                        .offset(y: 20)
-                        .opacity(0.28)
-                }
-                // Peek card: 1 position ahead (middle of stack)
-                if viewModel.peekTurns.count >= 1 {
-                    peekCard(for: viewModel.peekTurns[0])
-                        .scaleEffect(0.95, anchor: .top)
-                        .offset(y: 10)
-                        .opacity(0.55)
-                }
-                // Active card (front of stack) — tap to skip reveal
-                if let current = viewModel.currentTurn, !viewModel.isComplete {
-                    DialogueBubbleView(
-                        turn: current,
-                        bodyContent: viewModel.usePlainDialogueBody
-                            ? .plain(current.text)
-                            : .fadingWords(viewModel.revealedWords),
-                        isGhost: false,
-                        showCursor: !viewModel.usePlainDialogueBody && !viewModel.isPaused
-                    )
-                    .id(viewModel.currentTurnIndex)
-                    .transition(.opacity)
-                    .onTapGesture { viewModel.skipCurrentTurn() }
-                }
-                // Reflection view when story ends
                 if viewModel.isComplete {
                     reflectionView
                         .transition(.opacity.combined(with: .move(edge: .bottom)))
+                } else {
+                    // Iterate in back→front order so ZStack renders the active card on top.
+                    // Stable turn-index IDs let SwiftUI animate scale/offset when the index advances
+                    // rather than rebuilding all three cards from scratch.
+                    ForEach(stackTurnIndices, id: \.self) { turnIdx in
+                        stackCard(turnIdx: turnIdx)
+                    }
                 }
             }
             .frame(maxWidth: .infinity)
-            // Extra bottom padding so peek cards peek out below the active card
+            // Extra bottom padding so peek cards visibly peek out below the active card.
             .padding(.bottom, 34)
             .animation(.spring(response: 0.55, dampingFraction: 0.82), value: viewModel.currentTurnIndex)
             .animation(.easeIn(duration: 0.55), value: viewModel.isComplete)
@@ -333,15 +311,42 @@ struct NovelModeView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Renders the bubble shell (speaker label + styled background) for an upcoming turn — no text.
-    private func peekCard(for turn: DialogueTurn) -> some View {
+    /// Turn indices for the visible card stack, ordered back → front so ZStack draws
+    /// the active card last (on top). Stable across advances: SwiftUI can animate
+    /// each card's scale/offset change when `currentTurnIndex` increments.
+    private var stackTurnIndices: [Int] {
+        let cur = viewModel.currentTurnIndex
+        return (cur..<min(cur + 3, story.turns.count)).reversed()
+    }
+
+    @ViewBuilder
+    private func stackCard(turnIdx: Int) -> some View {
+        let depth = turnIdx - viewModel.currentTurnIndex   // 0 = active, 1 = first peek, 2 = back peek
+        let isActive = depth == 0
+        let scale = 1.0 - 0.05 * Double(depth)            // 1.0, 0.95, 0.90
+        let yOffset = CGFloat(depth) * 10                  // 0, 10, 20 pt
+        let cardOpacity: Double = isActive ? 1.0 : depth == 1 ? 0.55 : 0.28
+
         DialogueBubbleView(
-            turn: turn,
-            bodyContent: .plain(""),
+            turn: story.turns[turnIdx],
+            bodyContent: isActive
+                ? (viewModel.usePlainDialogueBody
+                    ? .plain(story.turns[turnIdx].text)
+                    : .fadingWords(viewModel.revealedWords))
+                : .plain(story.turns[turnIdx].text),     // Peek cards show full text as a ghost preview
             isGhost: false,
-            showCursor: false
+            showCursor: isActive && !viewModel.usePlainDialogueBody && !viewModel.isPaused
         )
-        .allowsHitTesting(false)
+        .scaleEffect(scale, anchor: .top)
+        .offset(y: yOffset)
+        .opacity(cardOpacity)
+        .allowsHitTesting(isActive)
+        .onTapGesture { viewModel.skipCurrentTurn() }
+        // Exiting active card drifts upward; entering back card fades in from behind.
+        .transition(.asymmetric(
+            insertion: .opacity,
+            removal: .offset(y: -24).combined(with: .opacity)
+        ))
     }
 
     // MARK: Navigation Bar
