@@ -11,6 +11,8 @@ import SwiftUI
 struct ReadModeView: View {
     @Binding var isPresented: Bool
     @Bindable var preferences: UserPreferences
+    /// When set, opens directly to this book+chapter instead of the book list.
+    var openAt: (bookName: String, chapter: Int)? = nil
 
     @State private var step: Step = .books
     @State private var catalog: [BibleCatalogEntry] = []
@@ -54,9 +56,45 @@ struct ReadModeView: View {
                 book: book,
                 chapter: chapter,
                 translation: preferences.translation,
+                hasPreviousChapter: previousReadableChapter(from: book, chapter: chapter) != nil,
+                hasNextChapter: nextReadableChapter(from: book, chapter: chapter) != nil,
+                onPreviousChapter: {
+                    guard let dest = previousReadableChapter(from: book, chapter: chapter) else { return }
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        step = .reader(book: dest.book, chapter: dest.chapter)
+                    }
+                },
+                onNextChapter: {
+                    guard let dest = nextReadableChapter(from: book, chapter: chapter) else { return }
+                    withAnimation(.easeInOut(duration: 0.25)) {
+                        step = .reader(book: dest.book, chapter: dest.chapter)
+                    }
+                },
                 onBack: { withAnimation(.easeInOut(duration: 0.25)) { goBack() } }
             )
         }
+    }
+
+    /// Next chapter in the same book, or chapter 1 of the following book in canonical order.
+    private func nextReadableChapter(from book: BibleCatalogEntry, chapter: Int) -> (book: BibleCatalogEntry, chapter: Int)? {
+        if chapter < book.chapterCount {
+            return (book, chapter + 1)
+        }
+        guard let idx = catalog.firstIndex(where: { $0.id == book.id }),
+              idx + 1 < catalog.count else { return nil }
+        let nextBook = catalog[idx + 1]
+        return (nextBook, 1)
+    }
+
+    /// Previous chapter in the same book, or last chapter of the preceding book.
+    private func previousReadableChapter(from book: BibleCatalogEntry, chapter: Int) -> (book: BibleCatalogEntry, chapter: Int)? {
+        if chapter > 1 {
+            return (book, chapter - 1)
+        }
+        guard let idx = catalog.firstIndex(where: { $0.id == book.id }),
+              idx > 0 else { return nil }
+        let prevBook = catalog[idx - 1]
+        return (prevBook, prevBook.chapterCount)
     }
 
     private func goBack() {
@@ -76,6 +114,11 @@ struct ReadModeView: View {
             await MainActor.run {
                 catalog = entries
                 catalogLoadError = nil
+                // If a deep-link target was provided, jump straight to the reader
+                if let target = openAt,
+                   let book = entries.first(where: { $0.name.caseInsensitiveCompare(target.bookName) == .orderedSame }) {
+                    step = .reader(book: book, chapter: target.chapter)
+                }
             }
         } catch {
             await MainActor.run {
@@ -304,10 +347,18 @@ private struct ChapterReaderView: View {
     let book: BibleCatalogEntry
     let chapter: Int
     let translation: String
+    let hasPreviousChapter: Bool
+    let hasNextChapter: Bool
+    let onPreviousChapter: () -> Void
+    let onNextChapter: () -> Void
     let onBack: () -> Void
 
+    @Environment(\.modelContext) private var modelContext
     @State private var verses: [(verse: Int, text: String)] = []
     @State private var loadError: String?
+    @State private var isChapterSaved: Bool = false
+    @State private var isHighlighting: Bool = false
+    @State private var highlightedVerseNumbers: Set<Int> = []
 
     private var translationLabel: String {
         let t = translation.uppercased()
@@ -331,10 +382,7 @@ private struct ChapterReaderView: View {
                             .padding()
                     } else {
                         ForEach(verses, id: \.verse) { row in
-                            Text("\(row.verse)  \(row.text)")
-                                .font(.custom("Georgia", size: 17))
-                                .foregroundStyle(WaypointTheme.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
+                            verseRow(verse: row.verse, text: row.text)
                         }
                     }
                 }
@@ -342,51 +390,188 @@ private struct ChapterReaderView: View {
                 .padding(.top, WaypointTheme.Spacing.s4)
                 .padding(.bottom, WaypointTheme.Spacing.s8)
             }
+            .id("\(book.name)-\(chapter)-\(translation)")
+
+            chapterNavigationBar
+
+            if isHighlighting {
+                Text("Tap a verse to highlight · tap again to remove")
+                    .font(.system(size: 12, weight: .medium))
+                    .foregroundStyle(WaypointTheme.accent)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+                    .background(Color.yellow.opacity(0.14))
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
 
             HStack {
-                readerTool("book", "Font")
-                readerTool("tag", "Highlight")
-                readerTool("square.and.pencil", "Notes")
-                readerTool("bookmark", "Save")
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { isHighlighting.toggle() }
+                } label: {
+                    VStack(spacing: 4) {
+                        Image(systemName: "highlighter")
+                            .font(.system(size: 16))
+                            .foregroundStyle(isHighlighting ? WaypointTheme.accent : WaypointTheme.amberDeep)
+                        Text("Highlight")
+                            .font(.system(size: 10))
+                            .foregroundStyle(isHighlighting ? WaypointTheme.accent : WaypointTheme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isHighlighting ? "Done highlighting" : "Highlight verses")
+
+                Button(action: toggleChapterFavorite) {
+                    VStack(spacing: 4) {
+                        Image(systemName: isChapterSaved ? "heart.fill" : "heart")
+                            .font(.system(size: 16))
+                            .foregroundStyle(isChapterSaved ? WaypointTheme.accent : WaypointTheme.amberDeep)
+                        Text("Save")
+                            .font(.system(size: 10))
+                            .foregroundStyle(WaypointTheme.textSecondary)
+                    }
+                    .frame(maxWidth: .infinity)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(isChapterSaved ? "Remove chapter from favorites" : "Save chapter to favorites")
             }
             .padding(.vertical, 10)
             .background(.ultraThinMaterial)
         }
         .task(id: "\(book.name)-\(chapter)-\(translation)") {
+            isHighlighting = false
             await loadVerses()
+            refreshChapterSavedState()
+            loadHighlights()
         }
+    }
+
+    private var chapterNavigationBar: some View {
+        HStack(spacing: WaypointTheme.Spacing.s4) {
+            Button(action: onPreviousChapter) {
+                HStack(spacing: 6) {
+                    Image(systemName: "chevron.left")
+                        .font(.system(size: 14, weight: .semibold))
+                    Text("Previous")
+                        .font(.system(size: WaypointTheme.FontSize.bodySmall, weight: .medium))
+                }
+                .foregroundStyle(hasPreviousChapter ? WaypointTheme.accent : WaypointTheme.textTertiary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .disabled(!hasPreviousChapter)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Previous chapter")
+
+            Text("Chapter \(chapter) of \(book.chapterCount)")
+                .font(.system(size: WaypointTheme.FontSize.caption, weight: .medium))
+                .foregroundStyle(WaypointTheme.textSecondary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+
+            Button(action: onNextChapter) {
+                HStack(spacing: 6) {
+                    Text("Next")
+                        .font(.system(size: WaypointTheme.FontSize.bodySmall, weight: .medium))
+                    Image(systemName: "chevron.right")
+                        .font(.system(size: 14, weight: .semibold))
+                }
+                .foregroundStyle(hasNextChapter ? WaypointTheme.accent : WaypointTheme.textTertiary)
+                .frame(maxWidth: .infinity, alignment: .trailing)
+                .contentShape(Rectangle())
+            }
+            .disabled(!hasNextChapter)
+            .buttonStyle(.plain)
+            .accessibilityLabel("Next chapter")
+        }
+        .padding(.horizontal, WaypointTheme.Spacing.s6)
+        .padding(.vertical, WaypointTheme.Spacing.s3)
+        .background(.ultraThinMaterial)
     }
 
     private func loadVerses() async {
-        await MainActor.run {
-            verses = []
-            loadError = nil
-        }
+        verses = []
+        loadError = nil
+        let bookName = book.name
+        let chap = chapter
+        let trans = translation
         do {
-            let rows = try BibleScriptureReader.verses(
-                translation: translation,
-                bookName: book.name,
-                chapter: chapter
-            )
-            await MainActor.run {
-                verses = rows
-            }
+            let rows = try await Task.detached(priority: .userInitiated) {
+                try BibleScriptureReader.verses(translation: trans, bookName: bookName, chapter: chap)
+            }.value
+            verses = rows
         } catch {
-            await MainActor.run {
-                loadError = "Could not load this chapter: \(error.localizedDescription)"
+            loadError = "Could not load this chapter: \(error.localizedDescription)"
+        }
+    }
+
+    private func refreshChapterSavedState() {
+        isChapterSaved = FavoriteActions.isScriptureChapterSaved(
+            bookName: book.name,
+            chapter: chapter,
+            translation: translation,
+            context: modelContext
+        )
+    }
+
+    private func toggleChapterFavorite() {
+        try? FavoriteActions.toggleScriptureChapter(
+            bookName: book.name,
+            chapter: chapter,
+            translation: translation,
+            context: modelContext
+        )
+        refreshChapterSavedState()
+    }
+
+    private func loadHighlights() {
+        highlightedVerseNumbers = FavoriteActions.highlightedVerseNumbers(
+            bookName: book.name,
+            chapter: chapter,
+            translation: translation,
+            context: modelContext
+        )
+    }
+
+    private func toggleVerseHighlight(_ verse: Int, text: String) {
+        let wasHighlighted = highlightedVerseNumbers.contains(verse)
+        try? FavoriteActions.toggleVerseHighlight(
+            bookName: book.name,
+            chapter: chapter,
+            verse: verse,
+            text: text,
+            translation: translation,
+            context: modelContext
+        )
+        withAnimation(.easeInOut(duration: 0.15)) {
+            if wasHighlighted {
+                highlightedVerseNumbers.remove(verse)
+            } else {
+                highlightedVerseNumbers.insert(verse)
             }
         }
     }
 
-    private func readerTool(_ icon: String, _ label: String) -> some View {
-        VStack(spacing: 4) {
-            Image(systemName: icon)
-                .font(.system(size: 16))
-                .foregroundStyle(WaypointTheme.amberDeep)
-            Text(label)
-                .font(.system(size: 10))
-                .foregroundStyle(WaypointTheme.textSecondary)
-        }
-        .frame(maxWidth: .infinity)
+    private func verseRow(verse: Int, text: String) -> some View {
+        let isHighlighted = highlightedVerseNumbers.contains(verse)
+        return Text("\(verse)  \(text)")
+            .font(.custom("Georgia", size: 17))
+            .foregroundStyle(WaypointTheme.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.horizontal, 6)
+            .padding(.vertical, isHighlighted || isHighlighting ? 4 : 0)
+            .background(
+                isHighlighted
+                    ? Color.yellow.opacity(0.32)
+                    : (isHighlighting ? Color.yellow.opacity(0.07) : Color.clear),
+                in: RoundedRectangle(cornerRadius: 5)
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onTapGesture {
+                guard isHighlighting else { return }
+                toggleVerseHighlight(verse, text: text)
+            }
+            .animation(.easeInOut(duration: 0.15), value: isHighlighted)
     }
 }

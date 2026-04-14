@@ -1,6 +1,5 @@
 //
 //  WaypointUserProfile.swift
-//  Biblewaypoint
 //
 
 import Foundation
@@ -16,6 +15,10 @@ final class WaypointUserProfile {
     /// e.g. catholic, protestant, exploring — see `OnboardingContent`
     var faithTraditionRaw: String
     var seasonalEnabled: Bool
+    /// brief | standard | relaxed — typical time per session
+    var sessionLengthRaw: String
+    /// JSON: `InferredTraits` — updated after each completed moment
+    @Attribute var inferredTraitsJSON: String = TraitEvolution.bootstrapJSON
 
     init(
         id: UUID = UUID(),
@@ -24,7 +27,9 @@ final class WaypointUserProfile {
         topicsJSON: String = "[]",
         experienceLevelRaw: String = "beginner",
         faithTraditionRaw: String = "",
-        seasonalEnabled: Bool = true
+        seasonalEnabled: Bool = true,
+        sessionLengthRaw: String = "standard",
+        inferredTraitsJSON: String = TraitEvolution.bootstrapJSON
     ) {
         self.id = id
         self.onboardingCompleted = onboardingCompleted
@@ -33,5 +38,7 @@ final class WaypointUserProfile {
         self.experienceLevelRaw = experienceLevelRaw
         self.faithTraditionRaw = faithTraditionRaw
         self.seasonalEnabled = seasonalEnabled
+        self.sessionLengthRaw = sessionLengthRaw
+        self.inferredTraitsJSON = inferredTraitsJSON
     }
 }

@@ -1,6 +1,5 @@
 //
 //  LiquidRootView.swift
-//  Biblewaypoint
 //
 
 import SwiftUI
@@ -10,92 +9,201 @@ struct LiquidRootView: View {
     @Environment(\.modelContext) private var modelContext
     @Query private var prefRows: [UserPreferences]
     @Query private var profileRows: [WaypointUserProfile]
+    @Query(sort: \MomentRecord.createdAt, order: .reverse) private var moments: [MomentRecord]
+    @Query(sort: \FavoriteItem.createdAt, order: .reverse) private var favoriteItems: [FavoriteItem]
+
+    @StateObject private var speech = SpeechCaptureService()
     @State private var session = WaypointSession()
     @State private var composerText = ""
-    @State private var scriptureSheet: (reference: String, text: String)?
-
-    private let suggestions = [
-        "I need peace",
-        "I feel overwhelmed",
-        "I need direction",
-        "I’m struggling",
-    ]
+    @State private var scriptureDeepLink: (bookName: String, chapter: Int)?
+    @State private var speechErrorAlert: String?
+    /// Index into `session.momentCards` for the scripture / prayer / story detail sheet (linear prev/next).
+    @State private var deckDetailSheetIndex: Int? = nil
+    /// Saved deck / prayer / scripture card opened from Favorites (not necessarily on the current deck).
+    @State private var favoriteMomentCard: MomentCard?
+    /// When non-nil, Read opens here (e.g. from a favorited chapter).
+    @State private var readModeOpenAt: (bookName: String, chapter: Int)?
 
     var body: some View {
-        mainColumn
+        @Bindable var session = session
+        return mainColumn
             .background {
                 BackgroundLayer()
             }
             .overlay {
                 if session.showClarification {
                     ClarificationOverlayView(
-                        onSelect: { choice in
+                        question: session.clarificationQuestion,
+                        onContinue: { detail in
                             guard let p = prefRows.first else { return }
-                            session.applyClarification(choice: choice, preferences: p, modelContext: modelContext)
+                            session.applyClarification(
+                                additionalText: detail,
+                                profile: profileRows.first,
+                                preferences: p,
+                                modelContext: modelContext,
+                                lastMoment: moments.first,
+                                momentCount: moments.count
+                            )
                         },
-                        onDismiss: { session.showClarification = false }
+                        onDismiss: { session.skipClarificationDismiss() }
                     )
                     .transition(.opacity)
                 }
             }
-        .sheet(isPresented: $session.showHistory) {
-            if let p = prefRows.first {
-                HistorySheetView(
-                    onSelect: { m in
-                        session.showHistory = false
-                        composerText = m.userInputText
-                        session.liquidState = .experience(
-                            ExperienceComposer.composeLocally(userInput: m.userInputText, includePrayer: p.includePrayer)
-                        )
-                    },
-                    onNewMoment: {
-                        session.showHistory = false
-                        session.resetToIdle()
-                        composerText = ""
-                    },
-                    onClose: { session.showHistory = false }
-                )
-            }
+        .sheet(isPresented: $session.showFavorites) {
+            FavoritesSheetView(
+                onSelect: { handleFavoriteDestination($0) },
+                onClose: { session.showFavorites = false }
+            )
         }
         .sheet(isPresented: $session.showSettings) {
             if let p = prefRows.first {
                 SettingsSheetView(preferences: p, onClose: { session.showSettings = false })
             }
         }
+        .sheet(isPresented: Binding(
+            get: { session.ambientExperienceSheet != nil },
+            set: { if !$0 { session.dismissAmbientExperienceSheet() } }
+        )) {
+            ambientExperienceSheetContent
+        }
         .fullScreenCover(isPresented: $session.showReadMode) {
             if let p = prefRows.first {
-                ReadModeView(isPresented: $session.showReadMode, preferences: p)
+                ReadModeView(isPresented: $session.showReadMode, preferences: p, openAt: readModeOpenAt)
+                    .id(readModeOpenAt.map { "\($0.bookName)-\($0.chapter)" } ?? "browse")
             } else {
                 ProgressView("Loading…")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(WaypointTheme.amberBackgroundGradient)
             }
         }
-        .alert("If you’re in crisis", isPresented: $session.showCrisisAlert) {
+        .onChange(of: session.showReadMode) { _, isShowing in
+            if !isShowing { readModeOpenAt = nil }
+        }
+        .alert("You’re not alone", isPresented: $session.showCrisisAlert) {
+            Button("Call or Text 988") {
+                if let url = URL(string: "tel://988") {
+                    UIApplication.shared.open(url)
+                }
+            }
             Button("OK", role: .cancel) {}
         } message: {
-            Text("Please reach out to a trusted person or local emergency services. This app is not a substitute for professional help.")
+            Text("If you’re in crisis, please reach out. Call or text 988 (Suicide & Crisis Lifeline) anytime, 24/7. This app is not a substitute for professional help.")
         }
-        .sheet(item: Binding(
-            get: { scriptureSheet.map { ScriptureItem(reference: $0.reference, text: $0.text) } },
-            set: { scriptureSheet = $0.map { ($0.reference, $0.text) } }
-        )) { item in
+        .fullScreenCover(isPresented: Binding(
+            get: { scriptureDeepLink != nil },
+            set: { if !$0 { scriptureDeepLink = nil } }
+        )) {
+            if let p = prefRows.first, let target = scriptureDeepLink {
+                ReadModeView(
+                    isPresented: Binding(
+                        get: { scriptureDeepLink != nil },
+                        set: { if !$0 { scriptureDeepLink = nil } }
+                    ),
+                    preferences: p,
+                    openAt: target
+                )
+            }
+        }
+        // Novel Mode — gospel story full screen (item-based so content always receives the story)
+        .fullScreenCover(item: $session.activeGospelStory) { story in
+            NovelModeView(
+                story: story,
+                onClose: { session.activeGospelStory = nil },
+                onReflectionPrompt: { prompt in
+                    session.activeGospelStory = nil
+                    guard let p = prefRows.first else { return }
+                    session.submit(
+                        rawInput: prompt,
+                        profile: profileRows.first,
+                        preferences: p,
+                        modelContext: modelContext,
+                        lastMoment: moments.first,
+                        momentCount: moments.count,
+                        skipClarification: true
+                    )
+                }
+            )
+        }
+        // Scripture / prayer / story from deck — one sheet, full width, linear prev/next through the deck
+        .sheet(isPresented: Binding(
+            get: { deckDetailSheetIndex != nil },
+            set: { if !$0 { deckDetailSheetIndex = nil } }
+        )) {
+            if let idx = deckDetailSheetIndex, idx < session.momentCards.count {
+                let card = session.momentCards[idx]
+                NavigationStack {
+                    ScrollView {
+                        MomentCardDetailScrollContent(card: card) { ref in
+                            if let p = ScriptureBookChapterParser.parse(ref) {
+                                scriptureDeepLink = p
+                            }
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.horizontal, WaypointTheme.Spacing.s6)
+                        .padding(.vertical, WaypointTheme.Spacing.s4)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .background(WaypointTheme.amberBackgroundGradient.ignoresSafeArea())
+                    .navigationBarTitleDisplayMode(.inline)
+                    .id(idx)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Done") {
+                                deckDetailSheetIndex = nil
+                            }
+                        }
+                        ToolbarItemGroup(placement: .primaryAction) {
+                            Button {
+                                if let p = adjacentDeckIndex(from: idx, delta: -1, count: session.momentCards.count) {
+                                    deckDetailSheetIndex = p
+                                }
+                            } label: {
+                                Image(systemName: "chevron.left")
+                                    .font(.system(size: 15, weight: .semibold))
+                            }
+                            .disabled(adjacentDeckIndex(from: idx, delta: -1, count: session.momentCards.count) == nil)
+                            .accessibilityLabel("Previous")
+                            Button {
+                                if let n = adjacentDeckIndex(from: idx, delta: 1, count: session.momentCards.count) {
+                                    deckDetailSheetIndex = n
+                                }
+                            } label: {
+                                Image(systemName: "chevron.right")
+                                    .font(.system(size: 15, weight: .semibold))
+                            }
+                            .disabled(adjacentDeckIndex(from: idx, delta: 1, count: session.momentCards.count) == nil)
+                            .accessibilityLabel("Next")
+                        }
+                    }
+                    .navigationDestination(for: StoryCard.self) { story in
+                        storyPushDestination(story: story)
+                    }
+                }
+            }
+        }
+        .sheet(item: $favoriteMomentCard) { card in
             NavigationStack {
                 ScrollView {
-                    VStack(alignment: .leading, spacing: WaypointTheme.Spacing.s4) {
-                        Text("“\(item.text)”")
-                            .font(.custom("Georgia", size: WaypointTheme.FontSize.headline))
-                        Text("— \(item.reference)")
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                    MomentCardDetailScrollContent(card: card) { ref in
+                        if let p = ScriptureBookChapterParser.parse(ref) {
+                            scriptureDeepLink = p
+                        }
                     }
-                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, WaypointTheme.Spacing.s6)
+                    .padding(.vertical, WaypointTheme.Spacing.s4)
                 }
-                .navigationTitle("Scripture")
+                .frame(maxWidth: .infinity)
+                .background(WaypointTheme.amberBackgroundGradient.ignoresSafeArea())
+                .navigationBarTitleDisplayMode(.inline)
                 .toolbar {
-                    ToolbarItem(placement: .topBarTrailing) {
-                        Button("Done") { scriptureSheet = nil }
+                    ToolbarItem(placement: .cancellationAction) {
+                        Button("Done") { favoriteMomentCard = nil }
                     }
+                }
+                .navigationDestination(for: StoryCard.self) { story in
+                    storyPushDestination(story: story)
                 }
             }
         }
@@ -109,44 +217,168 @@ struct LiquidRootView: View {
         .onAppear {
             enterOnboardingIfNeeded()
         }
+        .onChange(of: session.liquidState) { _, new in
+            if case .idle = new {
+                Task {
+                    await loadHomeIfIdle()
+                }
+            }
+        }
+        .task(id: profileRows.first?.onboardingCompleted) {
+            if profileRows.first?.onboardingCompleted == true {
+                await loadHomeIfIdle()
+            }
+        }
+        .onChange(of: speech.isListening) { _, listening in
+            if listening {
+                if case .idle = session.liquidState {
+                    session.liquidState = .listening
+                }
+            } else if case .listening = session.liquidState {
+                session.liquidState = .idle
+            }
+        }
+        .onChange(of: speech.transcript) { _, new in
+            if speech.isListening {
+                composerText = new
+            }
+        }
+        .onChange(of: speech.lastError) { _, msg in
+            if let msg {
+                speechErrorAlert = msg
+            }
+        }
+        .alert("Voice input", isPresented: Binding(
+            get: { speechErrorAlert != nil },
+            set: { if !$0 { speechErrorAlert = nil } }
+        )) {
+            Button("OK", role: .cancel) { speechErrorAlert = nil }
+        } message: {
+            Text(speechErrorAlert ?? "")
+        }
+    }
+
+    @ViewBuilder
+    private var ambientExperienceSheetContent: some View {
+        NavigationStack {
+            Group {
+                if let state = session.ambientExperienceSheet {
+                    switch state {
+                    case .loading:
+                        VStack(spacing: WaypointTheme.Spacing.s6) {
+                            Spacer(minLength: 0)
+                            ProgressView()
+                                .tint(WaypointTheme.sendButton)
+                                .scaleEffect(1.15)
+                            Text("Finding something meaningful for you…")
+                                .font(.body.weight(.medium))
+                                .foregroundStyle(WaypointTheme.textSecondary)
+                                .multilineTextAlignment(.center)
+                            Spacer(minLength: 0)
+                        }
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.horizontal, WaypointTheme.Spacing.s6)
+                    case .ready(let model):
+                        ScrollView {
+                            ExperienceSurfaceView(
+                                model: model,
+                                onScriptureTap: {
+                                    if let parsed = ScriptureBookChapterParser.parse(model.scriptureReference) {
+                                        scriptureDeepLink = parsed
+                                    }
+                                },
+                                onSaveFavorite: { toggleExperienceFavorite(model) },
+                                isFavorite: isExperienceFavorite(model)
+                            )
+                        }
+                        .scrollIndicators(.hidden)
+                    }
+                }
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { BackgroundLayer() }
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Done") {
+                        session.dismissAmbientExperienceSheet()
+                    }
+                }
+            }
+        }
+    }
+
+    private func voiceToggle() {
+        if speech.isListening {
+            speech.stopListening()
+            let t = speech.transcript.trimmingCharacters(in: .whitespacesAndNewlines)
+            if !t.isEmpty {
+                composerText = t
+            }
+        } else {
+            Task {
+                await speech.startListening()
+            }
+        }
     }
 
     @ViewBuilder
     private var mainColumn: some View {
         VStack(spacing: 0) {
-            if !isOnboarding {
+            if !isOnboarding && !isExperienceSurface {
                 WaypointHeader(
-                    onMenu: { session.showHistory = true },
-                    onRead: { session.showReadMode = true },
+                    onMenu: { session.showFavorites = true },
+                    onRead: {
+                        readModeOpenAt = nil
+                        session.showReadMode = true
+                    },
                     onSettings: { session.showSettings = true }
                 )
             }
 
             switch session.liquidState {
-            case .idle, .listening, .generating:
-                IdleInputView(
-                    isCompressed: false,
-                    text: $composerText,
-                    suggestions: suggestions,
-                    onSubmit: { submitFromIdle() },
-                    onChip: { chip in
-                        composerText = chip
-                        submitFromIdle()
-                    },
-                    onJustRead: { session.showReadMode = true }
-                )
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+            case .idle, .listening:
+                idleColumn(preludePrompt: nil)
+            case .homePrelude(_, let prompt):
+                idleColumn(preludePrompt: prompt)
+            case .acknowledging:
+                GenerationGateView()
+            case .generating:
+                GenerationGateView()
             case .experience(let model):
-                ScrollView {
-                    ExperienceSurfaceView(model: model) {
-                        scriptureSheet = (model.scriptureReference, model.scriptureText)
+                NavigationStack {
+                    ScrollView {
+                        ExperienceSurfaceView(
+                            model: model,
+                            onScriptureTap: {
+                                if let parsed = ScriptureBookChapterParser.parse(model.scriptureReference) {
+                                    scriptureDeepLink = parsed
+                                }
+                            },
+                            onSaveFavorite: { toggleExperienceFavorite(model) },
+                            isFavorite: isExperienceFavorite(model)
+                        )
                     }
-                }
-                .scrollIndicators(.hidden)
-                .scrollDismissesKeyboard(.interactively)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    experienceComposerBar
+                    .scrollIndicators(.hidden)
+                    .scrollDismissesKeyboard(.interactively)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+                    .background { BackgroundLayer() }
+                    .navigationTitle("Your moment")
+                    .navigationBarTitleDisplayMode(.inline)
+                    .toolbarBackground(.ultraThinMaterial, for: .navigationBar)
+                    .toolbar {
+                        ToolbarItem(placement: .cancellationAction) {
+                            Button("Close") {
+                                speech.stopListening()
+                                composerText = ""
+                                session.resetToIdle()
+                            }
+                        }
+                    }
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        experienceComposerBar
+                    }
                 }
             case .onboarding(let step):
                 if let profile = profileRows.first {
@@ -169,15 +401,129 @@ struct LiquidRootView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// Pinned above the home indicator; `ScrollView` content is inset so nothing is clipped.
+    private func idleColumn(preludePrompt: String?) -> some View {
+        ScrollView {
+            VStack(spacing: WaypointTheme.Spacing.s6) {
+                // Moment deck carousel
+                if !session.momentCards.isEmpty || session.isLoadingHomeContent {
+                    MomentDeckView(
+                        greeting: greetingText,
+                        subtitle: session.isLoadingHomeContent
+                            ? "Preparing your moments…"
+                            : "Here are your moments for now",
+                        cards: session.momentCards,
+                        onOpenGospel: { story in
+                            session.activeGospelStory = story
+                        },
+                        onOpenDeckDetail: { deckDetailSheetIndex = $0 },
+                        favoriteIds: favoriteDedupeKeys,
+                        onToggleFavorite: { card in
+                            try? FavoriteActions.toggleDeckCard(card, context: modelContext)
+                        },
+                        onSkip: { _ in /* TODO: adapt deck */ }
+                    )
+                    .padding(.top, WaypointTheme.Spacing.s4)
+                }
+
+                IdleInputView(
+                    isCompressed: false,
+                    text: $composerText,
+                    suggestions: session.suggestionChips,
+                    headlineTitle: session.momentCards.isEmpty ? session.homeOpeningTitle : "Share what you're going through",
+                    subtitle: session.momentCards.isEmpty ? session.homeSubtitle : "Or type freely below",
+                    isLoadingHome: session.isLoadingHomeContent && session.momentCards.isEmpty,
+                    preludePrompt: preludePrompt,
+                    voiceListening: speech.isListening,
+                    ambientCards: [],
+                    useHomeDeckBottomCTA: !session.momentCards.isEmpty,
+                    onVoiceMicTap: voiceToggle,
+                    onSubmit: { submitFromIdle(prelude: preludePrompt) },
+                    onChip: { chip in
+                        guard let p = prefRows.first else { return }
+                        session.submit(
+                            rawInput: chip,
+                            profile: profileRows.first,
+                            preferences: p,
+                            modelContext: modelContext,
+                            lastMoment: moments.first,
+                            momentCount: moments.count,
+                            skipClarification: true
+                        )
+                        composerText = ""
+                    },
+                    onAmbientCard: nil,
+                    onJustRead: {
+                        readModeOpenAt = nil
+                        session.showReadMode = true
+                    }
+                )
+            }
+            .padding(.bottom, 28)
+        }
+        .scrollIndicators(.hidden)
+        .scrollDismissesKeyboard(.interactively)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
+    }
+
+    private var favoriteDedupeKeys: Set<String> {
+        Set(favoriteItems.map(\.dedupeKey))
+    }
+
+    private func isExperienceFavorite(_ model: ExperienceModel) -> Bool {
+        favoriteItems.contains { $0.dedupeKey == model.favoriteDedupeKey() }
+    }
+
+    private func toggleExperienceFavorite(_ model: ExperienceModel) {
+        try? FavoriteActions.toggleExperience(model, context: modelContext)
+    }
+
+    private func handleFavoriteDestination(_ dest: FavoriteDestination) {
+        session.showFavorites = false
+        switch dest {
+        case .gospel(let s):
+            session.activeGospelStory = s
+        case .deckCard(let card):
+            switch card {
+            case .gospel(let s):
+                session.activeGospelStory = s
+            default:
+                favoriteMomentCard = card
+            }
+        case .experience(let model):
+            session.liquidState = .experience(model)
+        case .readScripture(let bookName, let chapter):
+            readModeOpenAt = (bookName, chapter)
+            session.showReadMode = true
+        }
+    }
+
+    private var greetingText: String {
+        let hour = Calendar.current.component(.hour, from: Date())
+        switch hour {
+        case 5..<12:  return "Good morning"
+        case 12..<17: return "Good afternoon"
+        default:      return "Good evening"
+        }
+    }
+
     private var experienceComposerBar: some View {
         IdleInputView(
             isCompressed: true,
             text: $composerText,
-            suggestions: suggestions,
+            suggestions: session.suggestionChips,
+            headlineTitle: session.homeOpeningTitle,
+            subtitle: session.homeSubtitle,
+            isLoadingHome: false,
+            preludePrompt: nil,
+            voiceListening: speech.isListening,
+            onVoiceMicTap: voiceToggle,
             onSubmit: { submitFromComposer() },
             onChip: { _ in },
-            onJustRead: { session.showReadMode = true }
+            onAmbientCard: nil,
+            onJustRead: {
+                readModeOpenAt = nil
+                session.showReadMode = true
+            }
         )
         .padding(.horizontal, WaypointTheme.Spacing.s6)
         .padding(.top, 6)
@@ -189,19 +535,80 @@ struct LiquidRootView: View {
         }
     }
 
-    private func submitFromIdle() {
+    private func submitFromIdle(prelude: String?) {
+        speech.stopListening()
         guard let p = prefRows.first else { return }
-        session.submit(rawInput: composerText, preferences: p, modelContext: modelContext)
+        if prelude != nil {
+            session.continueFromPrelude(
+                rawInput: composerText,
+                profile: profileRows.first,
+                preferences: p,
+                modelContext: modelContext,
+                lastMoment: moments.first,
+                momentCount: moments.count
+            )
+            composerText = ""
+            return
+        }
+        session.submit(
+            rawInput: composerText,
+            profile: profileRows.first,
+            preferences: p,
+            modelContext: modelContext,
+            lastMoment: moments.first,
+            momentCount: moments.count
+        )
+        composerText = ""
     }
 
     private func submitFromComposer() {
+        speech.stopListening()
         guard let p = prefRows.first else { return }
-        session.submit(rawInput: composerText, preferences: p, modelContext: modelContext, skipClarification: true)
+        // If we're in an active experience, continue from it rather than starting fresh
+        if case .experience(let current) = session.liquidState {
+            session.submitContinuation(
+                rawInput: composerText,
+                currentExperience: current,
+                profile: profileRows.first,
+                preferences: p,
+                modelContext: modelContext,
+                lastMoment: moments.first,
+                momentCount: moments.count
+            )
+        } else {
+            session.submit(
+                rawInput: composerText,
+                profile: profileRows.first,
+                preferences: p,
+                modelContext: modelContext,
+                lastMoment: moments.first,
+                momentCount: moments.count,
+                skipClarification: true
+            )
+        }
+        composerText = ""
     }
 
     private var isOnboarding: Bool {
         if case .onboarding = session.liquidState { return true }
         return false
+    }
+
+    /// Full-screen experience uses its own `NavigationStack` chrome (Close); hide the global header to avoid double bars.
+    private var isExperienceSurface: Bool {
+        if case .experience = session.liquidState { return true }
+        return false
+    }
+
+    private func loadHomeIfIdle() async {
+        guard case .idle = session.liquidState else { return }
+        guard let p = prefRows.first, let profile = profileRows.first, profile.onboardingCompleted else { return }
+        await session.loadHomePersonalization(
+            profile: profile,
+            preferences: p,
+            lastMoment: moments.first,
+            momentCount: moments.count
+        )
     }
 
     private func seedIfNeeded() {
@@ -219,10 +626,37 @@ struct LiquidRootView: View {
             session.liquidState = .onboarding(step: 0)
         }
     }
-}
 
-private struct ScriptureItem: Identifiable {
-    var id: String { reference }
-    let reference: String
-    let text: String
+    /// Linear previous/next index in the deck, or nil at ends.
+    private func adjacentDeckIndex(from index: Int, delta: Int, count: Int) -> Int? {
+        let n = index + delta
+        guard n >= 0, n < count else { return nil }
+        return n
+    }
+
+    /// Shared push destination for a related StoryCard tapped from any deck sheet.
+    @ViewBuilder
+    private func storyPushDestination(story: StoryCard) -> some View {
+        ScrollView {
+            DeckStoryDetailView(
+                title: story.title,
+                reference: story.scriptureRef,
+                narrative: story.narrativeText,
+                canOpenInBible: ScriptureBookChapterParser.parse(story.scriptureRef) != nil,
+                onReadInBible: {
+                    if let p = ScriptureBookChapterParser.parse(story.scriptureRef) {
+                        scriptureDeepLink = p
+                    }
+                },
+                relatedStories: AmbientContent.relatedStoryCards(for: story, limit: 3)
+            )
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, WaypointTheme.Spacing.s6)
+            .padding(.vertical, WaypointTheme.Spacing.s4)
+        }
+        .scrollIndicators(.hidden)
+        .background(WaypointTheme.amberBackgroundGradient.ignoresSafeArea())
+        .navigationTitle(story.title)
+        .navigationBarTitleDisplayMode(.inline)
+    }
 }

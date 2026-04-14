@@ -46,17 +46,29 @@ enum WaypointTheme {
     /// Onboarding confirmation panel
     static let confirmationBeige = Color(red: 0.97, green: 0.94, blue: 0.86)
 
-    /// Full-screen gradient behind photo (Figma: 114.7deg amber-100 → orange-50 → blue-100)
+    /// Full-screen gradient (Figma Biblewaypoint-2, node `19:740` / `19:742` — App frame).
+    /// `linear-gradient(114.715deg, #FEF3C6 0%, #FFF7ED 31.731%, #DBEAFE 100%)`
     static var amberBackgroundGradient: LinearGradient {
-        LinearGradient(
-            colors: [
-                Color(red: 0.996, green: 0.953, blue: 0.776),   // #FEF3C6 amber-100
-                Color(red: 1.000, green: 0.969, blue: 0.929),   // #FFF7ED orange-50
-                Color(red: 0.859, green: 0.918, blue: 0.996),   // #DBEAFE blue-100
+        let (start, end) = linearGradientEndpoints(angleDegrees: 114.715)
+        return LinearGradient(
+            stops: [
+                .init(color: Color(red: 254 / 255, green: 243 / 255, blue: 198 / 255), location: 0),
+                .init(color: Color(red: 255 / 255, green: 247 / 255, blue: 237 / 255), location: 0.317_31),
+                .init(color: Color(red: 219 / 255, green: 234 / 255, blue: 254 / 255), location: 1),
             ],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
+            startPoint: start,
+            endPoint: end
         )
+    }
+
+    /// Maps CSS `linear-gradient` angle (0° = up, clockwise) to SwiftUI `UnitPoint` endpoints through the center.
+    private static func linearGradientEndpoints(angleDegrees: Double) -> (UnitPoint, UnitPoint) {
+        let rad = angleDegrees * .pi / 180
+        let dx = sin(rad)
+        let dy = -cos(rad)
+        let start = UnitPoint(x: 0.5 - dx * 0.5, y: 0.5 - dy * 0.5)
+        let end = UnitPoint(x: 0.5 + dx * 0.5, y: 0.5 + dy * 0.5)
+        return (start, end)
     }
 
     // MARK: - Spacing (4pt grid)
@@ -95,6 +107,16 @@ enum WaypointTheme {
         static let body: CGFloat = 16
         static let bodySmall: CGFloat = 14
         static let caption: CGFloat = 12
+
+        // MARK: Conversation surface (experience) — lighter than global headline/body
+        /// Italic reflection line (Figma was 18pt; reduced for visual weight)
+        static let conversationReflection: CGFloat = 16
+        /// Georgia scripture quote inside card
+        static let conversationScripture: CGFloat = 17
+        /// Prayer line and next-action prompt
+        static let conversationBody: CGFloat = 15
+        /// Reference line under quote (— Matthew 11:28)
+        static let conversationReference: CGFloat = 13
     }
 
     /// Bottom-composer row target height (Swiftguide § InputState compressed)

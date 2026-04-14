@@ -15,11 +15,11 @@ struct WaypointHeader: View {
     var body: some View {
         HStack {
             Button(action: onMenu) {
-                Image(systemName: "line.3.horizontal")
+                Image(systemName: "heart")
                     .font(.system(size: 18, weight: .light))
                     .foregroundStyle(iconColor)
             }
-            .accessibilityLabel("History")
+            .accessibilityLabel("Favorites")
             Spacer()
             HStack(spacing: 8) {
                 Image(systemName: "location.north.circle")

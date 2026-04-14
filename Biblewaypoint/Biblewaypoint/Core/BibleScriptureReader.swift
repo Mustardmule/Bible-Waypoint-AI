@@ -97,7 +97,19 @@ enum BibleScriptureReader {
         guard let ch = book.chapters.first(where: { $0.n == chapter }) else {
             throw BibleScriptureReaderError.chapterNotFound(chapter)
         }
-        return ch.verses.map { (verse: $0.v, text: $0.t) }.sorted { $0.verse < $1.verse }
+        return ch.verses
+            .map { (verse: $0.v, text: Self.stripLeadingParagraphSymbolFromKJV($0.t)) }
+            .sorted { $0.verse < $1.verse }
+    }
+
+    /// `BibleSeed.json` encodes paragraph breaks with a leading pilcrow (¶, U+00B6); strip for display.
+    private static func stripLeadingParagraphSymbolFromKJV(_ text: String) -> String {
+        var s = text
+        while s.first == "¶" {
+            s.removeFirst()
+            while s.first?.isWhitespace == true { s.removeFirst() }
+        }
+        return s
     }
 
     // MARK: - WEB

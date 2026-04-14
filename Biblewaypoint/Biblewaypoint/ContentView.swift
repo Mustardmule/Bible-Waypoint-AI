@@ -14,6 +14,6 @@ struct ContentView: View {
 
 #Preview {
     ContentView()
-        .modelContainer(for: [UserPreferences.self, WaypointUserProfile.self, MomentRecord.self], inMemory: true)
+        .modelContainer(for: [UserPreferences.self, WaypointUserProfile.self, MomentRecord.self, FavoriteItem.self], inMemory: true)
 }
 
