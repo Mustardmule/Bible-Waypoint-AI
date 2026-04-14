@@ -350,10 +350,12 @@ struct NovelModeView: View {
         .opacity(cardOpacity)
         .allowsHitTesting(isActive)
         .onTapGesture { viewModel.skipCurrentTurn() }
-        // Exiting active card drifts upward; entering back card fades in from behind.
+        // Entering card fades in quickly; exiting active card drifts upward with a
+        // slow, relaxed ease-out so the recession feels gentle rather than sudden.
         .transition(.asymmetric(
-            insertion: .opacity,
-            removal: .offset(y: -24).combined(with: .opacity)
+            insertion: .opacity.animation(.easeIn(duration: 0.25)),
+            removal: .offset(y: -32).combined(with: .opacity)
+                        .animation(.easeOut(duration: 1.1))
         ))
     }
 
