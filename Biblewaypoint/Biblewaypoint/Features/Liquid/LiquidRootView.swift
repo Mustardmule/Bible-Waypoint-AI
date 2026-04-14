@@ -423,6 +423,10 @@ struct LiquidRootView: View {
                     .transition(.identity)
             }
         }
+        // Drive animation from the state owner. `withAnimation` in the child doesn't survive
+        // the async parent re-render triggered by the binding write — implicit animation on
+        // the ZStack ensures the hero morph fires reliably.
+        .animation(.spring(response: 0.58, dampingFraction: 0.86), value: expandedDeckHero)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
     }
 
@@ -598,9 +602,7 @@ struct LiquidRootView: View {
                 .ignoresSafeArea()
                 .transition(.opacity)
                 .onTapGesture {
-                    withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
-                        expandedDeckHero = nil
-                    }
+                    expandedDeckHero = nil
                 }
 
             // Expanded card panel: `matchedGeometryEffect` on the same shape layer as the deck card
@@ -610,9 +612,7 @@ struct LiquidRootView: View {
                 HStack {
                     Spacer()
                     Button {
-                        withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
-                            expandedDeckHero = nil
-                        }
+                        expandedDeckHero = nil
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.system(size: 26))
@@ -630,9 +630,7 @@ struct LiquidRootView: View {
                     ScrollView {
                         MomentCardDetailScrollContent(card: hero.card) { ref in
                             if let p = ScriptureBookChapterParser.parse(ref) {
-                                withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
-                                    expandedDeckHero = nil
-                                }
+                                expandedDeckHero = nil
                                 scriptureDeepLink = p
                             }
                         }

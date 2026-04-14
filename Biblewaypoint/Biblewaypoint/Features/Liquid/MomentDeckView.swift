@@ -259,10 +259,10 @@ struct MomentDeckView: View {
         case .gospel(let story):
             onOpenGospel(story)
         case .scripture, .prayer, .story:
-            // Slightly slower spring so the hero `matchedGeometryEffect` read as a clear morph, not a snap.
-            withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
-                expandedHero = DeckCardHeroInfo(card: card, heroID: heroID(for: loopIndex))
-            }
+            // No withAnimation here — parent owns the animation via .animation(value: expandedDeckHero)
+            // on the idleColumn ZStack. withAnimation on a child binding write doesn't survive
+            // the async parent re-render and was causing the morph to appear unanimated.
+            expandedHero = DeckCardHeroInfo(card: card, heroID: heroID(for: loopIndex))
         }
     }
 }
