@@ -69,6 +69,14 @@ enum MomentCard: Identifiable, Equatable {
     }
 }
 
+// MARK: - Hero expand info (passed between MomentDeckView ↔ LiquidRootView)
+
+struct DeckCardHeroInfo: Equatable {
+    let card: MomentCard
+    /// Unique namespace key for the expand transition — encodes loop position to avoid duplicate ids.
+    let heroID: String
+}
+
 // MARK: - Deck View
 
 struct MomentDeckView: View {
@@ -76,25 +84,35 @@ struct MomentDeckView: View {
     let subtitle: String
     let cards: [MomentCard]
     let onOpenGospel: (GospelStory) -> Void
-    /// Opens the detail sheet for scripture / prayer / story at this index (linear prev/next in sheet).
-    let onOpenDeckDetail: (Int) -> Void
-    /// Dedupe keys / card ids present in SwiftData favorites (see `MomentCard.id`).
     let favoriteIds: Set<String>
     let onToggleFavorite: (MomentCard) -> Void
-    let onSkip: (MomentCard) -> Void
+    /// Shared namespace from LiquidRootView — must match the one used for the expanded overlay.
+    let heroNamespace: Namespace.ID
+    /// Bound to parent: set when a non-gospel card is tapped, cleared when the overlay is dismissed.
+    @Binding var expandedHero: DeckCardHeroInfo?
 
+    @State private var scrollPosition: Int? = nil
     @State private var currentIndex: Int = 0
 
-    /// ~50–58% of screen height (reference: card is the hero, not taller than ~60%).
+    private let peekInset: CGFloat = 28
+    private let cardGap: CGFloat = 12
+
+    /// ~50–58 % of screen height.
     private var deckHeight: CGFloat {
         let h = UIScreen.main.bounds.height
         return min(max(h * 0.56, 400), 520)
     }
 
+    /// Triple-copy array so the user can swipe infinitely in either direction.
+    private var loopedCards: [(loopIndex: Int, card: MomentCard)] {
+        let n = cards.count
+        return (0..<n * 3).map { i in (i, cards[i % n]) }
+    }
+
     var body: some View {
         VStack(alignment: .center, spacing: WaypointTheme.Spacing.s4) {
 
-            // Greeting — serif headline (bold), sans subhead (reference)
+            // Greeting header
             VStack(alignment: .center, spacing: 8) {
                 Text(greeting)
                     .font(.custom("Georgia", size: 34))
@@ -117,57 +135,91 @@ struct MomentDeckView: View {
         }
     }
 
-    // MARK: - Card Stack (TabView + custom page dots below)
+    // MARK: - Peek carousel
 
     private var cardStack: some View {
         VStack(spacing: WaypointTheme.Spacing.s3) {
-            TabView(selection: $currentIndex) {
-                ForEach(Array(cards.enumerated()), id: \.element.id) { index, card in
-                    MomentCardView(
-                        card: card,
-                        cardHeight: deckHeight,
-                        isSaved: favoriteIds.contains(card.id),
-                        onTap: { handleTap(card, deckIndex: index) },
-                        onFloatingAdvance: {
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
-                                if currentIndex < cards.count - 1 {
-                                    currentIndex += 1
-                                } else {
-                                    handleTap(card, deckIndex: index)
-                                }
-                            }
-                        },
-                        onSave: {
-                            withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
-                                onToggleFavorite(card)
-                            }
-                        },
-                        onSkip: {
-                            onSkip(card)
-                            withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) {
-                                if currentIndex < cards.count - 1 {
-                                    currentIndex += 1
-                                }
+            GeometryReader { geo in
+                // Card is just narrower than the visible frame so adjacent cards peek in.
+                let cardWidth = geo.size.width - peekInset * 2
+
+                ScrollViewReader { proxy in
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: cardGap) {
+                            ForEach(loopedCards, id: \.loopIndex) { item in
+                                MomentCardView(
+                                    card: item.card,
+                                    cardHeight: deckHeight,
+                                    cardWidth: cardWidth,
+                                    isSaved: favoriteIds.contains(item.card.id),
+                                    expandedHeroID: expandedHero?.heroID,
+                                    heroID: heroID(for: item.loopIndex),
+                                    heroNamespace: heroNamespace,
+                                    onTap: { handleTap(item.card, loopIndex: item.loopIndex) },
+                                    onFloatingAdvance: {
+                                        advanceScroll(from: item.loopIndex, proxy: proxy)
+                                    },
+                                    onSave: {
+                                        withAnimation(.spring(response: 0.3, dampingFraction: 0.6)) {
+                                            onToggleFavorite(item.card)
+                                        }
+                                    }
+                                )
+                                .id(item.loopIndex)
                             }
                         }
-                    )
-                    .tag(index)
-                    .padding(.horizontal, WaypointTheme.ScreenEdge.horizontal)
+                        .scrollTargetLayout()
+                    }
+                    .scrollTargetBehavior(.viewAligned)
+                    .contentMargins(.horizontal, peekInset, for: .scrollContent)
+                    .scrollPosition(id: $scrollPosition)
+                    .frame(height: deckHeight)
+                    .onAppear {
+                        // Start at beginning of middle copy — silent, no animation.
+                        withTransaction(Transaction(animation: nil)) {
+                            scrollPosition = cards.count
+                            currentIndex = 0
+                        }
+                    }
+                    .onChange(of: scrollPosition) { _, newPos in
+                        guard let pos = newPos else { return }
+                        let n = cards.count
+                        currentIndex = pos % n
+                        // Silently jump to equivalent position in middle copy when edges are hit.
+                        guard pos < n || pos >= n * 2 else { return }
+                        let adjusted = pos < n ? pos + n : pos - n
+                        Task { @MainActor in
+                            withTransaction(Transaction(animation: nil)) {
+                                scrollPosition = adjusted
+                            }
+                        }
+                    }
                 }
             }
-            .tabViewStyle(.page(indexDisplayMode: .never))
             .frame(height: deckHeight)
 
             pageIndicators
                 .padding(.top, 4)
 
-            Text("Swipe to explore · Save what resonates · Skip what doesn't")
+            Text("Swipe to explore · Save what resonates")
                 .font(.system(size: 12, weight: .regular))
                 .foregroundStyle(WaypointTheme.amberDeep.opacity(0.55))
                 .multilineTextAlignment(.center)
                 .padding(.horizontal, WaypointTheme.Spacing.s6)
         }
     }
+
+    private func heroID(for loopIndex: Int) -> String {
+        "deck_hero_\(loopIndex)"
+    }
+
+    private func advanceScroll(from loopIndex: Int, proxy: ScrollViewProxy) {
+        withAnimation(.spring(response: 0.35, dampingFraction: 0.82)) {
+            scrollPosition = loopIndex + 1
+        }
+    }
+
+    // MARK: - Page indicators
 
     private var pageIndicators: some View {
         HStack(spacing: 6) {
@@ -184,6 +236,7 @@ struct MomentDeckView: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .animation(.spring(response: 0.3, dampingFraction: 0.8), value: currentIndex)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Page \(currentIndex + 1) of \(cards.count)")
     }
@@ -201,12 +254,14 @@ struct MomentDeckView: View {
 
     // MARK: - Routing
 
-    private func handleTap(_ card: MomentCard, deckIndex: Int) {
+    private func handleTap(_ card: MomentCard, loopIndex: Int) {
         switch card {
         case .gospel(let story):
             onOpenGospel(story)
         case .scripture, .prayer, .story:
-            onOpenDeckDetail(deckIndex)
+            withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+                expandedHero = DeckCardHeroInfo(card: card, heroID: heroID(for: loopIndex))
+            }
         }
     }
 }
@@ -216,30 +271,35 @@ struct MomentDeckView: View {
 private struct MomentCardView: View {
     let card: MomentCard
     let cardHeight: CGFloat
+    let cardWidth: CGFloat
     let isSaved: Bool
+    /// The heroID of whichever card is currently expanded (nil when none).
+    let expandedHeroID: String?
+    /// This card instance's unique hero id.
+    let heroID: String
+    let heroNamespace: Namespace.ID
     let onTap: () -> Void
-    /// Right-edge chevron: advance carousel, or open when on last card.
+    /// Right-edge chevron: advance to next card in carousel.
     let onFloatingAdvance: () -> Void
     let onSave: () -> Void
-    let onSkip: () -> Void
 
-    /// Upper card region (divider + action row stay ~100pt at bottom).
+    private var isExpanded: Bool { expandedHeroID == heroID }
+
+    /// Upper card region; action row occupies the remaining ~100 pt.
     private var tapAreaHeight: CGFloat {
         max(cardHeight - 100, 120)
     }
 
-    /// High enough that the frame+clipped constraint does the real bounding,
-    /// but still produces "…" rather than a hard clip when content is very long.
     private var previewLineLimit: Int { 20 }
 
     var body: some View {
         ZStack(alignment: .trailing) {
             VStack(alignment: .leading, spacing: 0) {
 
-                // Tappable main body (opens gospel / deck detail) — fill upper card so empty area taps count
+                // Tappable upper body — opens gospel or expands deck detail
                 VStack(alignment: .leading, spacing: 14) {
 
-                    // Badge — top center (reference layout)
+                    // Type badge — top center
                     HStack {
                         Spacer(minLength: 0)
                         HStack(spacing: 5) {
@@ -255,7 +315,7 @@ private struct MomentCardView: View {
                         Spacer(minLength: 0)
                     }
 
-                    // Title — serif, large bold (reference)
+                    // Title
                     Text(card.title)
                         .font(.custom("Georgia", size: 28))
                         .fontWeight(.bold)
@@ -265,7 +325,7 @@ private struct MomentCardView: View {
                         .truncationMode(.tail)
                         .minimumScaleFactor(0.88)
 
-                    // Body — truncated on the card; full text in the detail sheet
+                    // Preview body
                     Text(card.preview)
                         .font(bodyFont)
                         .foregroundStyle(bodyTextColor)
@@ -275,7 +335,7 @@ private struct MomentCardView: View {
                         .truncationMode(.tail)
                         .frame(maxWidth: .infinity, alignment: .leading)
 
-                    // Reference
+                    // Scripture reference
                     if let ref = card.reference {
                         Text("— \(ref)")
                             .font(.system(size: 13, weight: .regular))
@@ -301,21 +361,8 @@ private struct MomentCardView: View {
                     .frame(height: 1)
                     .padding(.horizontal, 12)
 
-                // Action row
+                // Action row: tap hint + Save
                 HStack(spacing: 0) {
-                    Button(action: onSkip) {
-                        HStack(spacing: 5) {
-                            Image(systemName: "xmark")
-                                .font(.system(size: 12, weight: .medium))
-                            Text("Skip")
-                                .font(.system(size: 14, weight: .medium))
-                        }
-                        .foregroundStyle(WaypointTheme.textSecondary)
-                        .frame(maxWidth: .infinity)
-                        .padding(.vertical, 16)
-                    }
-                    .buttonStyle(.plain)
-
                     Text("Tap to open")
                         .font(.system(size: 13, weight: .medium))
                         .foregroundStyle(WaypointTheme.textSecondary.opacity(0.95))
@@ -335,16 +382,19 @@ private struct MomentCardView: View {
                     .buttonStyle(.plain)
                 }
             }
-            .frame(maxWidth: .infinity, minHeight: cardHeight, maxHeight: cardHeight, alignment: .top)
+            .frame(width: cardWidth, height: cardHeight, alignment: .top)
             .background(cardBackground)
             .clipShape(RoundedRectangle(cornerRadius: WaypointTheme.Radius.large, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: WaypointTheme.Radius.large, style: .continuous)
                     .strokeBorder(borderColor, lineWidth: 1)
             )
+            // Geometry on the card shape; shadow after so the morph tracks the rounded rect (hero pattern).
+            .matchedGeometryEffect(id: heroID, in: heroNamespace, properties: .frame, isSource: true)
             .shadow(color: shadowColor, radius: 14, x: 0, y: 5)
+            .opacity(isExpanded ? 0 : 1)
 
-            // Floating white circle — vertical center of card edge (reference)
+            // Floating advance chevron — hidden while this card is expanded
             Button(action: onFloatingAdvance) {
                 Image(systemName: "chevron.right")
                     .font(.system(size: 15, weight: .semibold))
@@ -359,6 +409,7 @@ private struct MomentCardView: View {
             .buttonStyle(.plain)
             .padding(.trailing, 6)
             .accessibilityLabel("Next moment")
+            .opacity(isExpanded ? 0 : 1)
         }
     }
 
@@ -401,7 +452,7 @@ private struct MomentCardView: View {
         }
     }
 
-    // MARK: Per-type colors — all light
+    // MARK: Per-type colors
 
     private var cardFill: Color {
         switch card {
