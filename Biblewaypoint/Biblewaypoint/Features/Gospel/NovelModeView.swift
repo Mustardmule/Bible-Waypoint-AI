@@ -333,10 +333,18 @@ struct NovelModeView: View {
                 ? (viewModel.usePlainDialogueBody
                     ? .plain(story.turns[turnIdx].text)
                     : .fadingWords(viewModel.revealedWords))
-                : .plain(story.turns[turnIdx].text),     // Peek cards show full text as a ghost preview
-            isGhost: false,
+                : .plain(story.turns[turnIdx].text),
+            isGhost: !isActive,
             showCursor: isActive && !viewModel.usePlainDialogueBody && !viewModel.isPaused
         )
+        // Opaque dark backing on the active card so peek-card text can't bleed through
+        // the bubble's intentionally semi-transparent fill.
+        .background {
+            if isActive {
+                RoundedRectangle(cornerRadius: WaypointTheme.Radius.medium, style: .continuous)
+                    .fill(backgroundTheme.gradientColors.first ?? Color.black)
+            }
+        }
         .scaleEffect(scale, anchor: .top)
         .offset(y: yOffset)
         .opacity(cardOpacity)
@@ -551,13 +559,23 @@ private struct DialogueBubbleView: View {
                 .lineSpacing(6)
                 .multilineTextAlignment(.leading)
         case .fadingWords(let words):
-            NovelWordFlowLayout(lineSpacing: 6) {
-                ForEach(Array(words.enumerated()), id: \.offset) { index, word in
-                    NovelFadingWord(
-                        text: index == 0 ? word : " \(word)",
-                        font: dialogueFont,
-                        color: dialogueColor
-                    )
+            // ZStack anchors the card to its *final* height immediately (invisible full-text
+            // sits behind the word-reveal overlay). Without this the card would grow word-by-word.
+            ZStack(alignment: .topLeading) {
+                Text(turn.text)
+                    .font(dialogueFont)
+                    .lineSpacing(6)
+                    .multilineTextAlignment(.leading)
+                    .opacity(0)          // invisible — layout anchor only
+
+                NovelWordFlowLayout(lineSpacing: 6) {
+                    ForEach(Array(words.enumerated()), id: \.offset) { index, word in
+                        NovelFadingWord(
+                            text: index == 0 ? word : " \(word)",
+                            font: dialogueFont,
+                            color: dialogueColor
+                        )
+                    }
                 }
             }
         }
