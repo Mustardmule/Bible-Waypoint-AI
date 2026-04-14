@@ -391,7 +391,7 @@ private struct MomentCardView: View {
                     .strokeBorder(borderColor, lineWidth: 1)
             )
             // Geometry on the card shape; shadow after so the morph tracks the rounded rect (hero pattern).
-            .matchedGeometryEffect(id: heroID, in: heroNamespace, properties: .frame, anchor: .topLeading, isSource: true)
+            .matchedGeometryEffect(id: heroID, in: heroNamespace, properties: .frame, isSource: true)
             .shadow(color: shadowColor, radius: 14, x: 0, y: 5)
             .opacity(isExpanded ? 0 : 1)
 

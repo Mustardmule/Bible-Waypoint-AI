@@ -419,6 +419,8 @@ struct LiquidRootView: View {
                 deckExpandedOverlay(hero: hero)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
                     .zIndex(20)
+                    // Outer container must not fade — only inner views control their own transitions.
+                    .transition(.identity)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -596,7 +598,7 @@ struct LiquidRootView: View {
                 .ignoresSafeArea()
                 .transition(.opacity)
                 .onTapGesture {
-                    withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+                    withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
                         expandedDeckHero = nil
                     }
                 }
@@ -608,7 +610,7 @@ struct LiquidRootView: View {
                 HStack {
                     Spacer()
                     Button {
-                        withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+                        withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
                             expandedDeckHero = nil
                         }
                     } label: {
@@ -628,7 +630,7 @@ struct LiquidRootView: View {
                     ScrollView {
                         MomentCardDetailScrollContent(card: hero.card) { ref in
                             if let p = ScriptureBookChapterParser.parse(ref) {
-                                withAnimation(.spring(response: 0.45, dampingFraction: 0.82)) {
+                                withAnimation(.spring(response: 0.58, dampingFraction: 0.86)) {
                                     expandedDeckHero = nil
                                 }
                                 scriptureDeepLink = p
@@ -650,7 +652,10 @@ struct LiquidRootView: View {
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .background(expandedCardBackground(for: hero.card))
             .clipShape(RoundedRectangle(cornerRadius: WaypointTheme.Radius.large, style: .continuous))
-            .matchedGeometryEffect(id: hero.heroID, in: deckHeroNamespace, properties: .frame, anchor: .topLeading, isSource: false)
+            // .identity suppresses SwiftUI's default fade-in/out so only matchedGeometryEffect
+            // drives the animation — without this the panel fades in like a modal sheet.
+            .matchedGeometryEffect(id: hero.heroID, in: deckHeroNamespace, properties: .frame, isSource: false)
+            .transition(.identity)
             .shadow(color: .black.opacity(0.22), radius: 28, x: 0, y: 12)
             .padding(.horizontal, 16)
             .padding(.vertical, 56)
