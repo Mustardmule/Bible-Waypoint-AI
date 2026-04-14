@@ -73,17 +73,11 @@ enum MomentDeckCurator {
     // MARK: Prayer
 
     private static func prayerCard(for context: ContextObject) -> MomentCard? {
-        let slot = timeSlot()
         let intent = intentKey(context)
         let weekday = Calendar.current.component(.weekday, from: Date())
-
-        let ids = TraditionalPrayerCatalog.momentDeckPrayersByIntent[intent]
-            ?? TraditionalPrayerCatalog.momentDeckPrayersByIntent["unknown"]!
-        let intentEnum = WaypointIntent(rawValue: intent) ?? .unknown
-        let ordinal = WaypointIntent.allCases.firstIndex(of: intentEnum) ?? 0
-        let idx = (weekday + slot.rawValue * 4 + ordinal) % ids.count
-        let (title, body) = TraditionalPrayerCatalog.momentTuple(for: ids[idx])
-        return .prayer(title: title, body: body)
+        let slot = timeSlot()
+        let entry = PrayerCatalog.pick(intent: intent, slot: slot.rawValue, weekday: weekday)
+        return .prayer(title: entry.title, body: entry.body)
     }
 
     // MARK: Story
