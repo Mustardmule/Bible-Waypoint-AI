@@ -122,20 +122,29 @@ enum ExperienceComposer {
 
     /// Full V3 async pipeline (FM + local scripture).
     /// When `ambientCard` is set (home “Prepared for you” tap), scripture and/or prayer align with that card.
+    /// `onStage` is invoked at real phase boundaries: context+intent already fixed by caller → understanding → local retrieval → composing (FM).
     static func composeExperienceV3(
         userInput: String,
         context: ContextObject,
         intent: WaypointIntent,
         preferences: UserPreferences,
-        ambientCard: AmbientCard? = nil
+        ambientCard: AmbientCard? = nil,
+        onStage: ((GenerationStage) async -> Void)? = nil
     ) async -> ExperienceModel {
+        await onStage?(.understanding)
+
         let prayerKey = prayerTypeKeyForExperience(intent: intent, context: context, userInput: userInput)
         let anchor = ambientCard?.anchoredScriptureReference
+
+        await onStage?(.retrieving)
         let parts = scripturePassage(userInput: userInput, prayerTypeKey: prayerKey, anchoredReference: anchor)
 
         guard GuidanceService.isModelAvailable() else {
+            await onStage?(.composing)
             return composeLocally(userInput: userInput, includePrayer: preferences.includePrayer, ambientCard: ambientCard)
         }
+
+        await onStage?(.composing)
 
         if let card = ambientCard {
             var prayer: String = ""

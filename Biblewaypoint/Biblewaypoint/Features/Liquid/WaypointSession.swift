@@ -13,16 +13,14 @@ final class WaypointSession {
 
     /// “Prepared for you” card tap: loading → ready content; dismiss returns to home.
     enum AmbientExperienceSheetState: Equatable {
-        case loading
+        case loading(stage: GenerationStage)
         case ready(ExperienceModel)
     }
 
     var liquidState: LiquidAppState = .idle
     var draftInput: String = ""
-    var showClarification: Bool = false
-    var clarificationQuestion: String = ""
-    var pendingClarificationInput: String = ""
     var showFavorites: Bool = false
+    var showReadingTracker: Bool = false
     var showSettings: Bool = false
     var showReadMode: Bool = false
     var showCrisisAlert: Bool = false
@@ -93,14 +91,6 @@ final class WaypointSession {
         }
     }
 
-    func shouldShowClarification(for input: String, intentResult: IntentClassifier.Result) -> Bool {
-        let words = input.trimmingCharacters(in: .whitespacesAndNewlines)
-            .split { $0.isWhitespace || $0.isNewline }
-        // Only clarify on truly minimal one-word input with no detectable intent
-        guard words.count <= 1 else { return false }
-        return intentResult.intent == .unknown
-    }
-
     func shouldOfferPrelude(turn: Int, input: String, intentResult: IntentClassifier.Result) -> Bool {
         guard turn < 2 else { return false }
         let words = input.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -165,8 +155,7 @@ final class WaypointSession {
         preferences: UserPreferences,
         modelContext: ModelContext,
         lastMoment: MomentRecord?,
-        momentCount: Int,
-        skipClarification: Bool = false
+        momentCount: Int
     ) {
         let trimmed = rawInput.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
@@ -186,14 +175,6 @@ final class WaypointSession {
             inferredIntent: intentResult.intent
         )
 
-        if !skipClarification, shouldShowClarification(for: trimmed, intentResult: intentResult) {
-            pendingClarificationInput = trimmed
-            Task { @MainActor in
-                await prepareClarificationQuestion(context: context)
-            }
-            return
-        }
-
         if shouldOfferPrelude(turn: preExperienceTurn, input: trimmed, intentResult: intentResult) {
             Task { @MainActor in
                 await runPrelude(userInput: trimmed, context: context)
@@ -211,24 +192,6 @@ final class WaypointSession {
             lastMoment: lastMoment,
             momentCount: momentCount
         )
-    }
-
-    private func prepareClarificationQuestion(context: ContextObject) async {
-        let q: String
-        if GuidanceService.isModelAvailable() {
-            do {
-                q = try await GuidanceService.generateClarificationQuestion(
-                    userInput: pendingClarificationInput,
-                    context: context
-                )
-            } catch {
-                q = "What feels heaviest about this for you right now?"
-            }
-        } else {
-            q = "What feels heaviest about this for you right now?"
-        }
-        clarificationQuestion = q
-        showClarification = true
     }
 
     private func mergePreludeIfNeeded(_ trimmed: String) -> String {
@@ -277,35 +240,6 @@ final class WaypointSession {
         )
     }
 
-    func applyClarification(
-        additionalText: String,
-        profile: WaypointUserProfile?,
-        preferences: UserPreferences,
-        modelContext: ModelContext,
-        lastMoment: MomentRecord?,
-        momentCount: Int
-    ) {
-        showClarification = false
-        let base = pendingClarificationInput
-        pendingClarificationInput = ""
-        let combined = additionalText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-            ? base
-            : "\(base) — \(additionalText.trimmingCharacters(in: .whitespacesAndNewlines))"
-        startExperiencePipeline(
-            userInput: combined,
-            profile: profile,
-            preferences: preferences,
-            modelContext: modelContext,
-            lastMoment: lastMoment,
-            momentCount: momentCount
-        )
-    }
-
-    func skipClarificationDismiss() {
-        showClarification = false
-        pendingClarificationInput = ""
-    }
-
     private enum ExperiencePresentation: Equatable {
         case inline
         case ambientSheet
@@ -340,7 +274,7 @@ final class WaypointSession {
         case .inline:
             liquidState = .generating(.understanding)
         case .ambientSheet:
-            ambientExperienceSheet = .loading
+            ambientExperienceSheet = .loading(stage: .understanding)
         }
 
         let presentationMode = presentation
@@ -350,7 +284,17 @@ final class WaypointSession {
                 context: context,
                 intent: intentResult.intent,
                 preferences: preferences,
-                ambientCard: ambientCard
+                ambientCard: ambientCard,
+                onStage: { [presentationMode] stage in
+                    await MainActor.run {
+                        switch presentationMode {
+                        case .inline:
+                            self.liquidState = .generating(stage)
+                        case .ambientSheet:
+                            self.ambientExperienceSheet = .loading(stage: stage)
+                        }
+                    }
+                }
             )
             await MainActor.run {
                 self.draftInput = ""

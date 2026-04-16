@@ -7,6 +7,7 @@ import SwiftUI
 
 struct WaypointHeader: View {
     let onMenu: () -> Void
+    let onTracker: () -> Void
     let onRead: () -> Void
     let onSettings: () -> Void
 
@@ -14,12 +15,21 @@ struct WaypointHeader: View {
 
     var body: some View {
         HStack {
-            Button(action: onMenu) {
-                Image(systemName: "heart")
-                    .font(.system(size: 18, weight: .light))
-                    .foregroundStyle(iconColor)
+            HStack(spacing: 14) {
+                Button(action: onMenu) {
+                    Image(systemName: "heart")
+                        .font(.system(size: 18, weight: .light))
+                        .foregroundStyle(iconColor)
+                }
+                .accessibilityLabel("Favorites")
+
+                Button(action: onTracker) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 17, weight: .light))
+                        .foregroundStyle(iconColor)
+                }
+                .accessibilityLabel("Reading Tracker")
             }
-            .accessibilityLabel("Favorites")
             Spacer()
             HStack(spacing: 8) {
                 Image(systemName: "location.north.circle")

@@ -7,13 +7,10 @@ import SwiftUI
 
 struct BackgroundLayer: View {
     var body: some View {
-        ZStack {
-            WaypointTheme.amberBackgroundGradient
-            Image("PeacefulMountainsBackground")
-                .resizable()
-                .scaledToFill()
-                .opacity(0.40)
-        }
-        .ignoresSafeArea()
+        Image("PeacefulMountainsBackground")
+            .resizable()
+            .scaledToFill()
+            .frame(minWidth: 0, minHeight: 0)
+            .ignoresSafeArea()
     }
 }

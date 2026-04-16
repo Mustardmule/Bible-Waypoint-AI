@@ -15,9 +15,7 @@ struct OnboardingFlowView: View {
     @State private var selectedMotivations: Set<String> = []
     @State private var selectedTopics: Set<String> = []
     @State private var bibleExperienceId: String = ""
-    @State private var faithTraditionId: String = ""
     @State private var sessionLengthId: String = ""
-    @State private var seasonalOn: Bool = true
 
     private let totalSteps = 4
 
@@ -158,28 +156,16 @@ struct OnboardingFlowView: View {
         }
     }
 
-    // MARK: - Step 4 — Faith tradition, session length, seasonal (PRD alignment)
+    // MARK: - Step 4 — Session length (faith tradition optional in Settings)
 
     private var calendarAndSeasonalStep: some View {
         VStack(alignment: .leading, spacing: WaypointTheme.Spacing.s4) {
-            Text("Faith & rhythm")
+            Text("How you read")
                 .font(.title2.weight(.bold))
                 .foregroundStyle(WaypointTheme.textPrimary)
-
-            Text("Faith tradition")
-                .font(.subheadline.weight(.semibold))
+            Text("You can adjust more in Settings anytime.")
+                .font(.subheadline)
                 .foregroundStyle(WaypointTheme.textSecondary)
-
-            VStack(spacing: 10) {
-                ForEach(OnboardingContent.faithTraditions) { opt in
-                    singleSelectRow(
-                        title: opt.title,
-                        isSelected: faithTraditionId == opt.id
-                    ) {
-                        faithTraditionId = opt.id
-                    }
-                }
-            }
 
             Text("Typical time per session")
                 .font(.subheadline.weight(.semibold))
@@ -196,25 +182,6 @@ struct OnboardingFlowView: View {
                     }
                 }
             }
-
-            VStack(alignment: .leading, spacing: 0) {
-                Toggle(isOn: $seasonalOn) {
-                    VStack(alignment: .leading, spacing: 4) {
-                        Text("Observe Seasonal Content")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(WaypointTheme.textPrimary)
-                        Text("Advent, Lent, Easter, and other seasons when it fits your journey.")
-                            .font(.caption)
-                            .foregroundStyle(WaypointTheme.textSecondary)
-                    }
-                }
-                .tint(WaypointTheme.accent)
-                .padding(WaypointTheme.Spacing.s4)
-            }
-            .background(
-                RoundedRectangle(cornerRadius: WaypointTheme.Radius.medium, style: .continuous)
-                    .fill(Color.white.opacity(0.72))
-            )
 
             Text("You're all set! Your personalized spiritual experience is ready to begin.")
                 .font(.subheadline)
@@ -316,7 +283,7 @@ struct OnboardingFlowView: View {
         case 0: return !selectedMotivations.isEmpty
         case 1: return !selectedTopics.isEmpty
         case 2: return !bibleExperienceId.isEmpty
-        case 3: return !faithTraditionId.isEmpty && !sessionLengthId.isEmpty
+        case 3: return !sessionLengthId.isEmpty
         default: return false
         }
     }
@@ -334,9 +301,7 @@ struct OnboardingFlowView: View {
             profile.experienceLevelRaw = bibleExperienceId
             onStepChange(3)
         case 3:
-            profile.faithTraditionRaw = faithTraditionId
             profile.sessionLengthRaw = sessionLengthId
-            profile.seasonalEnabled = seasonalOn
             profile.onboardingCompleted = true
             onComplete()
         default:
@@ -348,13 +313,11 @@ struct OnboardingFlowView: View {
         selectedMotivations = Set(ProfileJSONCoding.decodeStrings(profile.motivationsJSON))
         selectedTopics = Set(ProfileJSONCoding.decodeStrings(profile.topicsJSON))
         bibleExperienceId = profile.experienceLevelRaw
-        faithTraditionId = profile.faithTraditionRaw
         sessionLengthId = profile.sessionLengthRaw
 
         if sessionLengthId.isEmpty {
             sessionLengthId = "standard"
         }
-        seasonalOn = profile.seasonalEnabled
     }
 
     private func toggle(_ set: inout Set<String>, _ value: String) {
@@ -399,19 +362,6 @@ private enum OnboardingContent {
         BibleExperienceOption(id: "some", title: "I'm familiar with some parts of the Bible"),
         BibleExperienceOption(id: "regular", title: "I read Scripture regularly"),
         BibleExperienceOption(id: "deep", title: "I regularly study or teach from Scripture"),
-    ]
-
-    struct FaithTraditionOption: Identifiable {
-        let id: String
-        let title: String
-    }
-
-    static let faithTraditions: [FaithTraditionOption] = [
-        FaithTraditionOption(id: "catholic", title: "Catholic"),
-        FaithTraditionOption(id: "protestant", title: "Protestant / nondenominational"),
-        FaithTraditionOption(id: "orthodox", title: "Orthodox"),
-        FaithTraditionOption(id: "exploring", title: "Exploring / unsure"),
-        FaithTraditionOption(id: "unspecified", title: "Prefer not to say"),
     ]
 
     struct SessionLengthOption: Identifiable {

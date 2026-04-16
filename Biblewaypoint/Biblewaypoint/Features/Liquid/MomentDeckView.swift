@@ -13,6 +13,7 @@ enum MomentCard: Identifiable, Equatable {
     case scripture(title: String, body: String, reference: String)
     case prayer(title: String, body: String)
     case story(title: String, preview: String, narrativeText: String, reference: String)
+    case seasonal(SeasonalCard)
 
     var id: String {
         switch self {
@@ -20,6 +21,7 @@ enum MomentCard: Identifiable, Equatable {
         case .scripture(let t, _, _): return "scripture_\(t)"
         case .prayer(let t, _):       return "prayer_\(t)"
         case .story(let t, _, _, _):  return "story_\(t)"
+        case .seasonal(let c):        return "seasonal_\(c.month)"
         }
     }
 
@@ -29,6 +31,7 @@ enum MomentCard: Identifiable, Equatable {
         case .scripture: return "Scripture"
         case .prayer:    return "Prayer"
         case .story:     return "Story"
+        case .seasonal:  return "Seasonal"
         }
     }
 
@@ -38,6 +41,7 @@ enum MomentCard: Identifiable, Equatable {
         case .scripture: return "text.book.closed"
         case .prayer:    return "hands.sparkles"
         case .story:     return "book.closed"
+        case .seasonal:  return "leaf"
         }
     }
 
@@ -47,6 +51,7 @@ enum MomentCard: Identifiable, Equatable {
         case .scripture(let t, _, _): return t
         case .prayer(let t, _):       return t
         case .story(let t, _, _, _):  return t
+        case .seasonal(let c):        return c.title
         }
     }
 
@@ -56,6 +61,7 @@ enum MomentCard: Identifiable, Equatable {
         case .scripture(_, let b, _):   return b
         case .prayer(_, let b):         return b
         case .story(_, let p, _, _):    return p
+        case .seasonal(let c):          return c.subtitle
         }
     }
 
@@ -65,6 +71,7 @@ enum MomentCard: Identifiable, Equatable {
         case .scripture(_, _, let r): return r
         case .prayer:                  return nil
         case .story(_, _, _, let r):  return r
+        case .seasonal(let c):        return c.scriptureRef
         }
     }
 }
@@ -240,7 +247,7 @@ struct MomentDeckView: View {
         switch card {
         case .gospel(let story):
             onOpenGospel(story)
-        case .scripture, .prayer, .story:
+        case .scripture, .prayer, .story, .seasonal:
             onOpenCard(card)
         }
     }
@@ -399,6 +406,8 @@ private struct MomentCardView: View {
             return Color(red: 0.275, green: 0.098, blue: 0.004).opacity(0.88)
         case .scripture:
             return WaypointTheme.textPrimary.opacity(0.92)
+        case .seasonal:
+            return Color(red: 0.12, green: 0.30, blue: 0.18).opacity(0.90)
         default:
             return WaypointTheme.textPrimary.opacity(0.88)
         }
@@ -416,6 +425,15 @@ private struct MomentCardView: View {
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
+        case .seasonal:
+            LinearGradient(
+                colors: [
+                    Color(red: 0.90, green: 0.96, blue: 0.91),
+                    Color(red: 0.83, green: 0.93, blue: 0.86),
+                ],
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+            )
         default:
             cardFill
         }
@@ -429,6 +447,7 @@ private struct MomentCardView: View {
         case .scripture: return Color(red: 0.93, green: 0.96, blue: 1.00)
         case .prayer:    return Color(red: 0.95, green: 0.93, blue: 0.99)
         case .story:     return Color(red: 0.97, green: 0.95, blue: 0.91)
+        case .seasonal:  return Color(red: 0.88, green: 0.96, blue: 0.90)
         }
     }
 
@@ -438,13 +457,15 @@ private struct MomentCardView: View {
         case .scripture: return Color.blue.opacity(0.10)
         case .prayer:    return Color.purple.opacity(0.10)
         case .story:     return WaypointTheme.amberMuted.opacity(0.12)
+        case .seasonal:  return Color(red: 0.25, green: 0.60, blue: 0.35).opacity(0.20)
         }
     }
 
     private var shadowColor: Color {
         switch card {
-        case .gospel: return Color(red: 0.70, green: 0.55, blue: 0.20).opacity(0.18)
-        default:      return Color.black.opacity(0.07)
+        case .gospel:   return Color(red: 0.70, green: 0.55, blue: 0.20).opacity(0.18)
+        case .seasonal: return Color(red: 0.20, green: 0.55, blue: 0.30).opacity(0.14)
+        default:        return Color.black.opacity(0.07)
         }
     }
 
@@ -454,6 +475,7 @@ private struct MomentCardView: View {
         case .scripture: return Color(red: 0.15, green: 0.35, blue: 0.65)
         case .prayer:    return Color(red: 0.40, green: 0.25, blue: 0.65)
         case .story:     return WaypointTheme.amberDeep
+        case .seasonal:  return Color(red: 0.12, green: 0.42, blue: 0.25)
         }
     }
 
@@ -463,6 +485,7 @@ private struct MomentCardView: View {
         case .scripture: return Color.blue.opacity(0.10)
         case .prayer:    return Color.purple.opacity(0.10)
         case .story:     return WaypointTheme.amberDeep.opacity(0.08)
+        case .seasonal:  return Color(red: 0.25, green: 0.70, blue: 0.40).opacity(0.14)
         }
     }
 }

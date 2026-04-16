@@ -19,6 +19,20 @@ struct GospelStory: Identifiable, Equatable {
     let reflectionPrompts: [String]
     /// Used by SessionCurator to match story to emotional state.
     let semanticTags: [String]
+    /// Asset names cycled as background images during dialogue. Empty = gradient only.
+    let imageNames: [String]
+
+    init(
+        id: String, title: String, reference: String, tagline: String,
+        stageDirection: String, turns: [DialogueTurn],
+        reflectionPrompts: [String], semanticTags: [String],
+        imageNames: [String] = []
+    ) {
+        self.id = id; self.title = title; self.reference = reference
+        self.tagline = tagline; self.stageDirection = stageDirection
+        self.turns = turns; self.reflectionPrompts = reflectionPrompts
+        self.semanticTags = semanticTags; self.imageNames = imageNames
+    }
 }
 
 struct DialogueTurn: Identifiable, Equatable {
@@ -126,7 +140,8 @@ enum GospelCatalogue {
             "What would it mean to trust Jesus in the middle of the storm?",
             "What calms in me when I bring my panic to him honestly?"
         ],
-        semanticTags: ["fear", "faith", "storm", "peace", "trust", "overwhelm"]
+        semanticTags: ["fear", "faith", "storm", "peace", "trust", "overwhelm"],
+        imageNames: ["Lake", "Clouds", "PrayEveningMoonBG", "MistyMountains"]
     )
 
     // MARK: - Woman at the Well  (John 4:1-30)
@@ -240,7 +255,8 @@ enum GospelCatalogue {
             "What would it mean to be fully known and not condemned?",
             "She left her water jar and ran. What would I run toward?"
         ],
-        semanticTags: ["shame", "identity", "belonging", "grace", "loneliness", "known", "encounter"]
+        semanticTags: ["shame", "identity", "belonging", "grace", "loneliness", "known", "encounter"],
+        imageNames: ["Misty", "Road", "Sunrise", "Rocks"]
     )
 
     // MARK: - The Prodigal Son (Luke 15:11-32)
@@ -339,7 +355,8 @@ enum GospelCatalogue {
             "What would it feel like to be welcomed home without conditions?",
             "Is there someone I'm struggling to celebrate being restored?"
         ],
-        semanticTags: ["forgiveness", "homecoming", "grace", "shame", "resentment", "father", "restoration", "worthiness"]
+        semanticTags: ["forgiveness", "homecoming", "grace", "shame", "resentment", "father", "restoration", "worthiness"],
+        imageNames: ["ProdigalSon", "Road", "Ranch", "Sunrise_over_valley"]
     )
 
     // MARK: - Blind Bartimaeus (Mark 10:46-52)
@@ -422,7 +439,8 @@ enum GospelCatalogue {
             "Who or what has been telling me to stay quiet about what I need?",
             "What does it mean that Jesus asked him what he wanted — didn't he already know?"
         ],
-        semanticTags: ["healing", "persistence", "faith", "desperation", "courage", "seen", "asking"]
+        semanticTags: ["healing", "persistence", "faith", "desperation", "courage", "seen", "asking"],
+        imageNames: ["Road", "Misty", "Sunrise", "Shepard"]
     )
 
     // MARK: - Gethsemane (Matthew 26:36-46)
@@ -505,7 +523,8 @@ enum GospelCatalogue {
             "What does it mean that Jesus asked God to take the cup away before choosing to drink it?",
             "Where in my life am I saying 'not my will, but yours'?"
         ],
-        semanticTags: ["suffering", "loneliness", "surrender", "prayer", "grief", "obedience", "abandonment", "courage"]
+        semanticTags: ["suffering", "loneliness", "surrender", "prayer", "grief", "obedience", "abandonment", "courage"],
+        imageNames: ["PrayEveningMoonBG", "Forest", "Rocks", "MistyMountains"]
     )
 
     // MARK: - The Road to Emmaus (Luke 24:13-35)
@@ -618,7 +637,8 @@ enum GospelCatalogue {
             "What might Jesus be trying to show me in a season that feels hopeless?",
             "Where has my heart burned — a moment I sensed God was near, even if I couldn't explain it?"
         ],
-        semanticTags: ["grief", "hope", "resurrection", "recognition", "presence", "journey", "loss", "revelation"]
+        semanticTags: ["grief", "hope", "resurrection", "recognition", "presence", "journey", "loss", "revelation"],
+        imageNames: ["Road", "MistyMountains", "Sunrise", "PeacefulMountainsBackground"]
     )
 
     // MARK: - The Raising of Lazarus (John 11:1-44)
@@ -757,7 +777,8 @@ enum GospelCatalogue {
             "What does it mean that Jesus wept — even knowing what he was about to do?",
             "Is there something in me that feels dead that I'm afraid to bring to him?"
         ],
-        semanticTags: ["grief", "death", "loss", "faith", "delay", "resurrection", "tears", "power", "trust"]
+        semanticTags: ["grief", "death", "loss", "faith", "delay", "resurrection", "tears", "power", "trust"],
+        imageNames: ["Misty", "Rocks", "MountainLake", "Sunrise"]
     )
 
     // MARK: - Jesus Washes the Disciples' Feet (John 13:1-17)
@@ -852,7 +873,8 @@ enum GospelCatalogue {
             "What would it look like to lead the way Jesus did here?",
             "Why is it sometimes harder to receive love than to give it?"
         ],
-        semanticTags: ["humility", "service", "love", "leadership", "vulnerability", "pride", "sacrifice"]
+        semanticTags: ["humility", "service", "love", "leadership", "vulnerability", "pride", "sacrifice"],
+        imageNames: ["BarnEvening", "PrayEveningMoonBG", "MistyMountains"]
     )
 
     // MARK: - The Paralytic Through the Roof (Mark 2:1-12)
@@ -926,7 +948,8 @@ enum GospelCatalogue {
             "What barrier feels like a roof between me and healing right now?",
             "Jesus forgave his sins before healing his body. What might that mean for me?"
         ],
-        semanticTags: ["friendship", "healing", "faith", "forgiveness", "persistence", "community", "barriers"]
+        semanticTags: ["friendship", "healing", "faith", "forgiveness", "persistence", "community", "barriers"],
+        imageNames: ["Waterfall", "Sunrise", "MountainLake"]
     )
 
     // MARK: - Peter Walks on Water (Matthew 14:22-33)
@@ -1020,7 +1043,8 @@ enum GospelCatalogue {
             "What am I looking at that's pulling my eyes off Jesus right now?",
             "Peter sank — but he was the only one who got out of the boat. What does that say?"
         ],
-        semanticTags: ["faith", "doubt", "fear", "courage", "risk", "trust", "sinking", "rescue"]
+        semanticTags: ["faith", "doubt", "fear", "courage", "risk", "trust", "sinking", "rescue"],
+        imageNames: ["Lake", "PrayEveningMoonBG", "Clouds", "Waterfall"]
     )
 
     // MARK: - The Good Samaritan (Luke 10:25-37)
@@ -1112,7 +1136,8 @@ enum GospelCatalogue {
             "Have I ever been the one on the side of the road — and who stopped for me?",
             "What makes it hard to show mercy to someone I wouldn't normally help?"
         ],
-        semanticTags: ["compassion", "mercy", "neighbor", "justice", "prejudice", "action", "love", "indifference"]
+        semanticTags: ["compassion", "mercy", "neighbor", "justice", "prejudice", "action", "love", "indifference"],
+        imageNames: ["Road", "Travel", "Sunrise_over_valley"]
     )
 
     // MARK: - Zacchaeus (Luke 19:1-10)
@@ -1180,7 +1205,8 @@ enum GospelCatalogue {
             "Is there an area of my life where encountering Jesus is changing how I treat others?",
             "What does it mean that Jesus chose to go to the house of the person everyone else rejected?"
         ],
-        semanticTags: ["acceptance", "shame", "transformation", "seeking", "repentance", "grace", "outcast", "generosity"]
+        semanticTags: ["acceptance", "shame", "transformation", "seeking", "repentance", "grace", "outcast", "generosity"],
+        imageNames: ["Sunrise", "Road", "BarnEvening", "Ranch"]
     )
 
     // MARK: - The Feeding of the Five Thousand (John 6:1-14)
@@ -1268,7 +1294,8 @@ enum GospelCatalogue {
             "Where am I focused on scarcity when God might be preparing abundance?",
             "What does it mean that there were twelve baskets left over?"
         ],
-        semanticTags: ["provision", "abundance", "scarcity", "faith", "generosity", "offering", "trust", "miracle"]
+        semanticTags: ["provision", "abundance", "scarcity", "faith", "generosity", "offering", "trust", "miracle"],
+        imageNames: ["Sunrise_over_valley", "MountainLake", "Clouds"]
     )
 
     // MARK: - Jesus and the Children (Mark 10:13-16)
@@ -1316,7 +1343,8 @@ enum GospelCatalogue {
             "Where have I been acting like the disciples — deciding who 'deserves' access to Jesus?",
             "What part of my faith has become too complicated, too serious, too grown-up?"
         ],
-        semanticTags: ["innocence", "belonging", "simplicity", "welcome", "humility", "kingdom", "childlike"]
+        semanticTags: ["innocence", "belonging", "simplicity", "welcome", "humility", "kingdom", "childlike"],
+        imageNames: ["Sunrise", "Forest", "Waterfall", "Clouds"]
     )
 
     // MARK: - The Forgiven Woman (Luke 7:36-50)
@@ -1416,7 +1444,8 @@ enum GospelCatalogue {
             "What would it feel like to bring my worst to Jesus and not be turned away?",
             "Where has being forgiven made me love more deeply?"
         ],
-        semanticTags: ["forgiveness", "judgment", "grace", "shame", "love", "tears", "acceptance", "reputation"]
+        semanticTags: ["forgiveness", "judgment", "grace", "shame", "love", "tears", "acceptance", "reputation"],
+        imageNames: ["Misty", "BarnEvening", "Waterfall"]
     )
 
     // MARK: - Doubting Thomas (John 20:24-29)
@@ -1485,6 +1514,7 @@ enum GospelCatalogue {
             "What does it mean that Jesus didn't reject Thomas for doubting — he showed up for him?",
             "Is my doubt keeping me away from God, or could it actually be drawing me closer?"
         ],
-        semanticTags: ["doubt", "faith", "proof", "belief", "resurrection", "honesty", "trust", "encounter"]
+        semanticTags: ["doubt", "faith", "proof", "belief", "resurrection", "honesty", "trust", "encounter"],
+        imageNames: ["MistyMountains", "Sunrise", "Rocks", "PeacefulMountainsBackground"]
     )
 }

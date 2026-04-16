@@ -16,7 +16,7 @@ enum WaypointPrompts {
     """
 
     static let suggestionChips = """
-    Generate exactly 4 short suggestion phrases (3–6 words each). They should sound like things this specific user might say or feel today, based on their profile (provided as plain text). Emotionally honest and specific—not generic. The model will structure output as four fields.
+    Generate exactly 4 short suggestion phrases (3–6 words each). They must be four different phrases — never repeat the same line twice. They should sound like things this specific user might say or feel today, based on their profile (provided as plain text). Emotionally honest and specific—not generic. The model will structure output as four fields.
     """
 
     static func acknowledgment(intent: WaypointIntent) -> String {
@@ -70,13 +70,6 @@ enum WaypointPrompts {
         """
         \(baseCompanion)
         Suggest one simple, concrete next step the user could take today to move forward with this. Max 15 words. Make it specific to their situation: \(intent.displayLabel). Not generic. Output only the sentence.
-        """
-    }
-
-    static func clarificationQuestion() -> String {
-        """
-        \(baseCompanion)
-        Generate a single empathetic clarifying question based on the user's input and profile. Max 15 words. Ask one open question. Do not offer multiple-choice options. Output only the question.
         """
     }
 

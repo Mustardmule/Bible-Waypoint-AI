@@ -14,15 +14,16 @@ struct LiquidRootView: View {
 
     @StateObject private var speech = SpeechCaptureService()
     @State private var session = WaypointSession()
+    @State private var tracker = ReadingTrackerViewModel()
     @State private var composerText = ""
-    @State private var scriptureDeepLink: (bookName: String, chapter: Int)?
+    @State private var scriptureDeepLink: (bookName: String, chapter: Int, verse: Int?)?
     @State private var speechErrorAlert: String?
     /// Deck card tapped from the carousel — presented as a sheet.
     @State private var expandedDeckCard: MomentCard? = nil
     /// Saved deck / prayer / scripture card opened from Favorites (not necessarily on the current deck).
     @State private var favoriteMomentCard: MomentCard?
     /// When non-nil, Read opens here (e.g. from a favorited chapter).
-    @State private var readModeOpenAt: (bookName: String, chapter: Int)?
+    @State private var readModeOpenAt: (bookName: String, chapter: Int, verse: Int?)?
 
     var body: some View {
         @Bindable var session = session
@@ -30,35 +31,26 @@ struct LiquidRootView: View {
             .background {
                 BackgroundLayer()
             }
-            .overlay {
-                if session.showClarification {
-                    ClarificationOverlayView(
-                        question: session.clarificationQuestion,
-                        onContinue: { detail in
-                            guard let p = prefRows.first else { return }
-                            session.applyClarification(
-                                additionalText: detail,
-                                profile: profileRows.first,
-                                preferences: p,
-                                modelContext: modelContext,
-                                lastMoment: moments.first,
-                                momentCount: moments.count
-                            )
-                        },
-                        onDismiss: { session.skipClarificationDismiss() }
-                    )
-                    .transition(.opacity)
-                }
-            }
         .sheet(isPresented: $session.showFavorites) {
             FavoritesSheetView(
                 onSelect: { handleFavoriteDestination($0) },
                 onClose: { session.showFavorites = false }
             )
         }
+        .sheet(isPresented: $session.showReadingTracker) {
+            ReadingTrackerView(
+                tracker: tracker,
+                onClose: { session.showReadingTracker = false }
+            )
+        }
         .sheet(isPresented: $session.showSettings) {
-            if let p = prefRows.first {
-                SettingsSheetView(preferences: p, onClose: { session.showSettings = false })
+            if let p = prefRows.first, let profile = profileRows.first {
+                SettingsSheetView(
+                    preferences: p,
+                    profile: profile,
+                    tracker: tracker,
+                    onClose: { session.showSettings = false }
+                )
             }
         }
         .sheet(isPresented: Binding(
@@ -119,8 +111,7 @@ struct LiquidRootView: View {
                         preferences: p,
                         modelContext: modelContext,
                         lastMoment: moments.first,
-                        momentCount: moments.count,
-                        skipClarification: true
+                        momentCount: moments.count
                     )
                 }
             )
@@ -256,6 +247,7 @@ struct LiquidRootView: View {
             if !isOnboarding && !isExperienceSurface {
                 WaypointHeader(
                     onMenu: { session.showFavorites = true },
+                    onTracker: { session.showReadingTracker = true },
                     onRead: {
                         readModeOpenAt = nil
                         session.showReadMode = true
@@ -373,8 +365,7 @@ struct LiquidRootView: View {
                             preferences: p,
                             modelContext: modelContext,
                             lastMoment: moments.first,
-                            momentCount: moments.count,
-                            skipClarification: true
+                            momentCount: moments.count
                         )
                         composerText = ""
                     },
@@ -419,7 +410,7 @@ struct LiquidRootView: View {
         case .experience(let model):
             session.liquidState = .experience(model)
         case .readScripture(let bookName, let chapter):
-            readModeOpenAt = (bookName, chapter)
+            readModeOpenAt = (bookName: bookName, chapter: chapter, verse: nil)
             session.showReadMode = true
         }
     }
@@ -509,8 +500,7 @@ struct LiquidRootView: View {
                 preferences: p,
                 modelContext: modelContext,
                 lastMoment: moments.first,
-                momentCount: moments.count,
-                skipClarification: true
+                momentCount: moments.count
             )
         }
         composerText = ""
@@ -548,7 +538,9 @@ struct LiquidRootView: View {
     }
 
     private func enterOnboardingIfNeeded() {
-        guard let profile = profileRows.first, !profile.onboardingCompleted else { return }
+        // DEV: always show onboarding for testing — restore the `!profile.onboardingCompleted` check before shipping
+        guard let profile = profileRows.first else { return }
+        _ = profile  // suppress unused warning
         if case .idle = session.liquidState {
             session.liquidState = .onboarding(step: 0)
         }

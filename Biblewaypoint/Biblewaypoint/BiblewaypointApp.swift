@@ -3,11 +3,27 @@
 //  Biblewaypoint
 //
 
+import CoreText
 import SwiftUI
 import SwiftData
 
 @main
 struct BiblewaypointApp: App {
+
+    init() {
+        Self.registerBundleFonts()
+    }
+
+    /// Registers fonts stored in subdirectories (UIAppFonts only scans the bundle root).
+    private static func registerBundleFonts() {
+        let fontNames = ["CrimsonPro-Variable.ttf"]
+        for name in fontNames {
+            guard let url = Bundle.main.url(forResource: name, withExtension: nil,
+                                            subdirectory: "Resources/Fonts") else { continue }
+            CTFontManagerRegisterFontsForURL(url as CFURL, .process, nil)
+        }
+    }
+
     var sharedModelContainer: ModelContainer = {
         let schema = Schema([
             UserPreferences.self,

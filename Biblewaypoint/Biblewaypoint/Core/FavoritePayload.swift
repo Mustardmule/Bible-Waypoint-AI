@@ -14,6 +14,7 @@ enum FavoriteKind: String, Codable {
     case deckScripture
     case deckPrayer
     case deckStory
+    case deckSeasonal
     case experienceMoment
     case scriptureChapter
     case scriptureHighlight
@@ -50,6 +51,14 @@ struct DeckStoryPayload: Codable {
     var preview: String
     var narrative: String
     var reference: String
+}
+
+struct DeckSeasonalPayload: Codable {
+    var month: Int
+    var title: String
+    var subtitle: String
+    var prompt: String
+    var scriptureRef: String
 }
 
 struct ScriptureChapterPayload: Codable {
@@ -124,6 +133,9 @@ extension MomentCard {
         case .story(let title, let preview, let narrative, let ref):
             let p = DeckStoryPayload(title: title, preview: preview, narrative: narrative, reference: ref)
             return (.deckStory, String(data: try enc.encode(p), encoding: .utf8)!)
+        case .seasonal(let c):
+            let p = DeckSeasonalPayload(month: c.month, title: c.title, subtitle: c.subtitle, prompt: c.prompt, scriptureRef: c.scriptureRef)
+            return (.deckSeasonal, String(data: try enc.encode(p), encoding: .utf8)!)
         }
     }
 
@@ -144,6 +156,10 @@ extension MomentCard {
         case .deckStory:
             let p = try dec.decode(DeckStoryPayload.self, from: data)
             return .story(title: p.title, preview: p.preview, narrativeText: p.narrative, reference: p.reference)
+        case .deckSeasonal:
+            let p = try dec.decode(DeckSeasonalPayload.self, from: data)
+            let card = SeasonalCard(month: p.month, title: p.title, subtitle: p.subtitle, prompt: p.prompt, scriptureRef: p.scriptureRef)
+            return .seasonal(card)
         default:
             throw FavoritePayloadError.invalidData
         }
@@ -197,7 +213,7 @@ extension FavoriteItem {
     func resolveDestination() -> FavoriteDestination? {
         guard let kind = FavoriteKind(rawValue: kind) else { return nil }
         switch kind {
-        case .deckGospel, .deckScripture, .deckPrayer, .deckStory:
+        case .deckGospel, .deckScripture, .deckPrayer, .deckStory, .deckSeasonal:
             guard let card = try? MomentCard.decode(kind: kind, json: payloadJSON) else { return nil }
             return .deckCard(card)
         case .experienceMoment:

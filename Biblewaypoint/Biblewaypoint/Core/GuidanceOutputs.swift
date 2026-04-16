@@ -12,15 +12,15 @@ struct OpeningPromptOutput {
     var prompt: String
 }
 
-@Generable(description: "Four suggestion chips for the home screen.")
+@Generable(description: "Four distinct suggestion chips for the home screen.")
 struct SuggestionChipsOutput {
-    @Guide(description: "3–6 words, something this user might say today.")
+    @Guide(description: "3–6 words; must differ from chip2–chip4.")
     var chip1: String
-    @Guide(description: "3–6 words, something this user might say today.")
+    @Guide(description: "3–6 words; must differ from chip1, chip3, chip4.")
     var chip2: String
-    @Guide(description: "3–6 words, something this user might say today.")
+    @Guide(description: "3–6 words; must differ from chip1, chip2, chip4.")
     var chip3: String
-    @Guide(description: "3–6 words, something this user might say today.")
+    @Guide(description: "3–6 words; must differ from chip1–chip3.")
     var chip4: String
 
     var chips: [String] { [chip1, chip2, chip3, chip4].map { $0.trimmingCharacters(in: .whitespacesAndNewlines) } }

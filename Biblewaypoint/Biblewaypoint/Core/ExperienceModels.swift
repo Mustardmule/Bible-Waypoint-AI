@@ -79,6 +79,18 @@ enum GenerationStage: Equatable, Sendable {
     case understanding
     case retrieving
     case composing
+
+    /// Single-screen loading copy; tied to real pipeline phases in `ExperienceComposer.composeExperienceV3`.
+    var loadingStatusLine: String {
+        switch self {
+        case .understanding:
+            return "Understanding what you're going through…"
+        case .retrieving:
+            return "Finding scripture that fits…"
+        case .composing:
+            return "Preparing your moment…"
+        }
+    }
 }
 
 enum LiquidAppState: Equatable {

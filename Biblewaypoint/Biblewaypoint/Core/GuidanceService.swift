@@ -56,8 +56,31 @@ enum GuidanceService {
             to: context.asPromptContext(),
             generating: SuggestionChipsOutput.self
         )
-        let chips = response.content.chips.filter { !$0.isEmpty }
-        return chips.count == 4 ? chips : Self.defaultChips
+        let merged = Self.dedupeChipsAndFill(from: response.content.chips)
+        return merged.count == 4 ? merged : Self.defaultChips
+    }
+
+    /// Keeps first occurrence of each phrase (case-insensitive), then pads from `defaultChips` so the model cannot fill all four slots with duplicates.
+    private static func dedupeChipsAndFill(from raw: [String]) -> [String] {
+        var seen = Set<String>()
+        var out: [String] = []
+        for s in raw {
+            let t = s.trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !t.isEmpty else { continue }
+            let key = t.lowercased()
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+            out.append(t)
+            if out.count == 4 { return out }
+        }
+        for c in defaultChips {
+            guard out.count < 4 else { break }
+            let key = c.lowercased()
+            guard !seen.contains(key) else { continue }
+            seen.insert(key)
+            out.append(c)
+        }
+        return Array(out.prefix(4))
     }
 
     static let defaultChips: [String] = [
@@ -184,18 +207,6 @@ enum GuidanceService {
         var text = response.content.reflection.trimmingCharacters(in: .whitespacesAndNewlines)
         if text.isEmpty { text = fallbackReflection(userInput: userInput, intent: intent) }
         return text
-    }
-
-    static func generateClarificationQuestion(userInput: String, context: ContextObject) async throws -> String {
-        var ctx = context
-        ctx.userInput = userInput
-        let session = makeSession(instructions: WaypointPrompts.clarificationQuestion())
-        let response = try await session.respond(
-            to: ctx.asPromptContext(),
-            generating: ClarificationQuestionOutput.self
-        )
-        let q = response.content.question.trimmingCharacters(in: .whitespacesAndNewlines)
-        return q.isEmpty ? "What feels heaviest about this for you right now?" : q
     }
 
     static func generateFollowUpPrompt(context: ContextObject) async throws -> String {

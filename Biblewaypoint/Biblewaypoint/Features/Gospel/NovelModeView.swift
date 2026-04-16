@@ -4,6 +4,69 @@
 //
 
 import SwiftUI
+import UIKit
+
+// MARK: - Reading pace (persisted)
+
+enum GospelReadingPace: String, CaseIterable, Identifiable {
+    case slow
+    case normal
+    case fast
+    /// Full line at once — no per-word fade.
+    case instant
+
+    var id: String { rawValue }
+
+    private static let defaultsKey = "gospel.readingPace"
+
+    static func load() -> GospelReadingPace {
+        guard let raw = UserDefaults.standard.string(forKey: defaultsKey),
+              let p = GospelReadingPace(rawValue: raw) else { return .normal }
+        return p
+    }
+
+    func save() {
+        UserDefaults.standard.set(rawValue, forKey: Self.defaultsKey)
+    }
+
+    var shortLabel: String {
+        switch self {
+        case .slow: return "Slow"
+        case .normal: return "Normal"
+        case .fast: return "Fast"
+        case .instant: return "Instant"
+        }
+    }
+
+    /// Opacity animation duration for each word (`NovelFadingWord`). Unused for `.instant`.
+    var wordFadeDuration: Double {
+        switch self {
+        case .slow: return 1.05
+        case .normal: return 0.82
+        case .fast: return 0.52
+        case .instant: return 0.82
+        }
+    }
+
+    /// Scales delay between word starts and punctuation pauses.
+    fileprivate var delayMultiplier: Double {
+        switch self {
+        case .slow: return 1.5
+        case .normal: return 1.0
+        case .fast: return 0.58
+        case .instant: return 1.0
+        }
+    }
+
+    func scaledBaseIntervalMs(speakerIsJesus: Bool) -> Double {
+        let base = speakerIsJesus ? 210.0 : 175.0
+        return base * delayMultiplier
+    }
+
+    func scaledPunctuationMs(_ raw: Double) -> Double {
+        raw * delayMultiplier
+    }
+}
 
 // MARK: - View Model
 
@@ -11,6 +74,9 @@ import SwiftUI
 @Observable
 final class NovelModeViewModel {
     let story: GospelStory
+
+    /// User-chosen dialogue speed; persisted app-wide.
+    private(set) var readingPace: GospelReadingPace
 
     var phase: Phase = .stageDirection
     /// Words revealed so far for the active turn (used for overlapping fade-in).
@@ -20,10 +86,16 @@ final class NovelModeViewModel {
     var currentTurnIndex: Int = 0
     /// Furthest turn auto-play has reached — turns below this show full text when revisited.
     private(set) var highWaterIndex: Int = 0
+    /// Index into story.imageNames, cycles forward on each turn advance.
+    private(set) var currentImageIndex: Int = 0
     var isComplete: Bool = false
     var isPaused: Bool = false
 
     private var revealTask: Task<Void, Never>?
+
+    // Haptic generators — prepared once and reused.
+    private let advanceHaptic    = UIImpactFeedbackGenerator(style: .light)
+    private let navHaptic        = UISelectionFeedbackGenerator()
 
     enum Phase: Equatable {
         case stageDirection
@@ -32,6 +104,36 @@ final class NovelModeViewModel {
 
     init(story: GospelStory) {
         self.story = story
+        self.readingPace = GospelReadingPace.load()
+        advanceHaptic.prepare()
+        navHaptic.prepare()
+    }
+
+    /// Persists choice and restarts the current turn’s reveal when speed changes.
+    func setReadingPace(_ pace: GospelReadingPace) {
+        guard pace != readingPace else { return }
+        readingPace = pace
+        pace.save()
+        guard phase == .dialogue, currentTurn != nil, !isComplete else { return }
+        revealTask?.cancel()
+        guard !isPaused else { return }
+        revealTask = Task { await revealCurrentTurn() }
+    }
+
+    private func postTurnPauseSeconds(wordCount: Int) -> Double {
+        let base = wordCount <= 5 ? 2.6 : 1.4
+        switch readingPace {
+        case .instant:
+            // Full line appears at once — pause long enough to read (~150 WPM feel + floor).
+            let seconds = 3.0 + Double(wordCount) * 0.45
+            return min(max(seconds, 3.5), 16.0)
+        case .slow:
+            return base * 1.15
+        case .normal:
+            return base
+        case .fast:
+            return base * 0.82
+        }
     }
 
     var currentTurn: DialogueTurn? {
@@ -53,31 +155,62 @@ final class NovelModeViewModel {
     var canGoBack: Bool { currentTurnIndex > 0 && phase == .dialogue && !isComplete }
     var canGoForward: Bool { currentTurnIndex < story.turns.count - 1 && phase == .dialogue && !isComplete }
 
+    /// The asset name for the current background image, or nil if none configured.
+    var currentImageName: String? {
+        guard !story.imageNames.isEmpty else { return nil }
+        return story.imageNames[currentImageIndex % story.imageNames.count]
+    }
+
     // MARK: Lifecycle
 
     func start() {
         revealTask = Task {
             try? await Task.sleep(for: .seconds(5))
             guard !Task.isCancelled else { return }
-            withAnimation(.easeInOut(duration: 0.8)) { phase = .dialogue }
-            await revealCurrentTurn()
+            beginDialogue()
         }
+    }
+
+    /// Skip the stage direction wait and jump straight into dialogue.
+    func skipStageDirection() {
+        guard phase == .stageDirection else { return }
+        revealTask?.cancel()
+        beginDialogue()
+    }
+
+    private func beginDialogue() {
+        withAnimation(.easeInOut(duration: 0.8)) { phase = .dialogue }
+        revealTask = Task { await revealCurrentTurn() }
     }
 
     func cancel() {
         revealTask?.cancel()
     }
 
-    // MARK: Pacing engine — ~130 WPM
+    // MARK: Pacing engine — punctuation-aware ~130 WPM
 
     private func revealCurrentTurn() async {
         guard let turn = currentTurn, !isPaused else { return }
         let words = turn.text.split(separator: " ").map(String.init)
+
+        // Instant: full line, no per-word animation.
+        if readingPace == .instant {
+            var transaction = Transaction()
+            transaction.animation = nil
+            withTransaction(transaction) {
+                revealedWords = words
+                usePlainDialogueBody = true
+            }
+            try? await Task.sleep(for: .seconds(postTurnPauseSeconds(wordCount: words.count)))
+            guard !Task.isCancelled else { return }
+            advance()
+            return
+        }
+
         revealedWords = []
         usePlainDialogueBody = false
 
-        // Pacing: interval between new words; each word's fade is longer so fades overlap.
-        let msPerWord: Double = turn.speaker == .jesus ? 300 : 245
+        let baseMs = readingPace.scaledBaseIntervalMs(speakerIsJesus: turn.speaker == .jesus)
 
         for word in words {
             guard !Task.isCancelled else { return }
@@ -85,19 +218,39 @@ final class NovelModeViewModel {
             transaction.animation = nil
             withTransaction(transaction) { revealedWords.append(word) }
             await Task.yield()
-            try? await Task.sleep(for: .milliseconds(msPerWord))
+
+            let extra = readingPace.scaledPunctuationMs(Self.punctuationDelay(after: word))
+            try? await Task.sleep(for: .milliseconds(baseMs + extra))
         }
 
-        try? await Task.sleep(for: .seconds(1.4))
+        try? await Task.sleep(for: .seconds(postTurnPauseSeconds(wordCount: words.count)))
+        guard !Task.isCancelled else { return }
         advance()
+    }
+
+    /// Returns additional milliseconds to wait after a word, based on trailing punctuation.
+    private static func punctuationDelay(after word: String) -> Double {
+        guard let last = word.last else { return 0 }
+        switch last {
+        case ".", "!", "?":  return 340   // end of sentence — full breath
+        case "…":            return 280
+        case ";":            return 190
+        case ",", ":":       return 95
+        case "—":            return 130
+        default:             return 0
+        }
     }
 
     private func advance() {
         guard !isPaused else { return }
         if currentTurnIndex < story.turns.count - 1 {
+            advanceHaptic.impactOccurred()
             withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
                 currentTurnIndex += 1
                 highWaterIndex = max(highWaterIndex, currentTurnIndex)
+                if !story.imageNames.isEmpty {
+                    currentImageIndex = (currentImageIndex + 1) % story.imageNames.count
+                }
                 revealedWords = []
                 usePlainDialogueBody = false
             }
@@ -124,6 +277,7 @@ final class NovelModeViewModel {
     /// Navigate to the previous card — shows full text, pauses auto-play.
     func navigateBack() {
         guard canGoBack else { return }
+        navHaptic.selectionChanged()
         revealTask?.cancel()
         withAnimation(.spring(response: 0.45, dampingFraction: 0.85)) {
             currentTurnIndex -= 1
@@ -136,8 +290,8 @@ final class NovelModeViewModel {
     /// Navigate forward. Already-seen turns show full text instantly; unseen turns skip the current reveal.
     func navigateForward() {
         guard canGoForward else { return }
+        navHaptic.selectionChanged()
         if currentTurnIndex < highWaterIndex {
-            // Already seen — jump with full text, no re-animation
             revealTask?.cancel()
             withAnimation(.spring(response: 0.55, dampingFraction: 0.82)) {
                 currentTurnIndex += 1
@@ -145,7 +299,6 @@ final class NovelModeViewModel {
                 usePlainDialogueBody = true
             }
         } else {
-            // At the frontier — skip current reveal then auto-advance
             skipCurrentTurn()
         }
     }
@@ -172,6 +325,7 @@ struct NovelModeView: View {
     let onReflectionPrompt: (String) -> Void
 
     @State private var viewModel: NovelModeViewModel
+    @State private var audioPlayer = AmbientAudioPlayer()
 
     /// Full-screen story: generous side margins so Close and bubbles stay clear of edges and safe area.
     private static let horizontalGutter: CGFloat = 32
@@ -206,19 +360,41 @@ struct NovelModeView: View {
         .background {
             NovelBackground(
                 theme: backgroundTheme,
-                isPulsing: viewModel.phase == .dialogue
+                isPulsing: viewModel.phase == .dialogue,
+                imageName: viewModel.currentImageName,
+                showImage: viewModel.phase == .dialogue
             )
             .ignoresSafeArea()
         }
         .onAppear { viewModel.start() }
-        .onDisappear { viewModel.cancel() }
+        .onDisappear {
+            viewModel.cancel()
+            audioPlayer.stopNow()   // safety net — fade should have already finished
+        }
+        .onChange(of: viewModel.phase) { _, phase in
+            if phase == .dialogue { audioPlayer.play() }
+        }
+        .onChange(of: viewModel.isComplete) { _, complete in
+            if complete { audioPlayer.beginFadeOut() }
+        }
     }
 
     // MARK: Close
 
     private var closeButton: some View {
         HStack {
-            Button(action: onClose) {
+            Button {
+                // Fade music out first, then dismiss after the fade completes.
+                let delay = audioPlayer.beginFadeOut()
+                if delay > 0 {
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(delay))
+                        onClose()
+                    }
+                } else {
+                    onClose()
+                }
+            } label: {
                 ZStack {
                     Circle()
                         .fill(.ultraThinMaterial)
@@ -229,12 +405,55 @@ struct NovelModeView: View {
                 }
             }
             .buttonStyle(.plain)
+
             Spacer()
 
             // Reference label
             Text(story.reference)
                 .font(.system(size: 12, weight: .medium))
                 .foregroundStyle(NovelTheme.textDim)
+
+            Spacer()
+
+            // Reading speed (persists)
+            Menu {
+                Picker("Reading speed", selection: Binding(
+                    get: { viewModel.readingPace },
+                    set: { viewModel.setReadingPace($0) }
+                )) {
+                    Text("Slow").tag(GospelReadingPace.slow)
+                    Text("Normal").tag(GospelReadingPace.normal)
+                    Text("Fast").tag(GospelReadingPace.fast)
+                    Text("Instant (no animation)").tag(GospelReadingPace.instant)
+                }
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .frame(width: 36, height: 36)
+                    Image(systemName: "speedometer")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(NovelTheme.textDim)
+                }
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Reading speed, \(viewModel.readingPace.shortLabel)")
+
+            // Mute / unmute ambient music
+            Button {
+                audioPlayer.isMuted.toggle()
+            } label: {
+                ZStack {
+                    Circle()
+                        .fill(.ultraThinMaterial)
+                        .frame(width: 36, height: 36)
+                    Image(systemName: audioPlayer.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill")
+                        .font(.system(size: 13, weight: .medium))
+                        .foregroundStyle(audioPlayer.isMuted ? NovelTheme.textDim.opacity(0.5) : NovelTheme.textDim)
+                        .contentTransition(.symbolEffect(.replace))
+                }
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -267,12 +486,14 @@ struct NovelModeView: View {
                 .multilineTextAlignment(.center)
                 .lineSpacing(7)
 
-            Text("Beginning in a moment…")
+            Text("Tap anywhere to begin")
                 .font(.system(size: 12, weight: .regular))
                 .foregroundStyle(NovelTheme.textDim)
 
             Spacer()
         }
+        .contentShape(Rectangle())
+        .onTapGesture { viewModel.skipStageDirection() }
     }
 
     // MARK: Card Stack
@@ -335,7 +556,8 @@ struct NovelModeView: View {
                     : .fadingWords(viewModel.revealedWords))
                 : .plain(story.turns[turnIdx].text),
             isGhost: !isActive,
-            showCursor: isActive && !viewModel.usePlainDialogueBody && !viewModel.isPaused
+            showCursor: isActive && !viewModel.usePlainDialogueBody && !viewModel.isPaused,
+            wordFadeDuration: viewModel.readingPace.wordFadeDuration
         )
         // Opaque dark backing on the active card so peek-card text can't bleed through
         // the bubble's intentionally semi-transparent fill.
@@ -348,14 +570,18 @@ struct NovelModeView: View {
         .scaleEffect(scale, anchor: .top)
         .offset(y: yOffset)
         .opacity(cardOpacity)
+        // Active card always renders above peek/exiting cards so removal fades
+        // happen behind the incoming card rather than on top of it.
+        .zIndex(isActive ? 1 : 0)
         .allowsHitTesting(isActive)
         .onTapGesture { viewModel.skipCurrentTurn() }
-        // Entering card fades in quickly; exiting active card drifts upward with a
-        // slow, relaxed ease-out so the recession feels gentle rather than sudden.
+        // Entering card rises from slightly below — feels like it's arriving into the scene.
+        // Exiting card drifts up and fades behind the new active card (zIndex keeps it below).
         .transition(.asymmetric(
-            insertion: .opacity.animation(.easeIn(duration: 0.25)),
-            removal: .offset(y: -32).combined(with: .opacity)
-                        .animation(.easeOut(duration: 1.1))
+            insertion: .offset(y: 16).combined(with: .opacity)
+                        .animation(.spring(response: 0.48, dampingFraction: 0.82)),
+            removal: .offset(y: -24).combined(with: .opacity)
+                        .animation(.easeOut(duration: 0.7))
         ))
     }
 
@@ -521,20 +747,34 @@ private struct NovelFadingWord: View {
     let text: String
     let font: Font
     let color: Color
-
-    /// Longer than ms-between-words so the next word starts while the previous is still fading.
-    private static let fadeDuration: Double = 0.58
+    /// When true, the word blooms with a warm gold shadow as it fades in (Jesus only).
+    var jesusSpeaker: Bool = false
+    /// Matched to `GospelReadingPace.wordFadeDuration` for slow / normal / fast.
+    var fadeDuration: Double = 0.82
 
     @State private var opacity: Double = 0
+    /// Shadow radius animates from soft peak → 0 as the word settles.
+    @State private var shimmerRadius: CGFloat = 4
 
     var body: some View {
         Text(text)
             .font(font)
             .foregroundStyle(color)
             .opacity(opacity)
+            .shadow(
+                color: jesusSpeaker ? NovelTheme.gold.opacity(opacity * 0.38) : .clear,
+                radius: shimmerRadius,
+                x: 0, y: 0
+            )
             .onAppear {
-                withAnimation(.easeOut(duration: Self.fadeDuration)) {
+                // easeInOut: slow emergence at the start avoids the harsh “snap” of easeOut.
+                withAnimation(.easeInOut(duration: fadeDuration)) {
                     opacity = 1
+                }
+                if jesusSpeaker {
+                    withAnimation(.easeInOut(duration: fadeDuration * 1.35)) {
+                        shimmerRadius = 0
+                    }
                 }
             }
     }
@@ -545,6 +785,7 @@ private struct DialogueBubbleView: View {
     let bodyContent: NovelDialogueBody
     let isGhost: Bool
     let showCursor: Bool
+    var wordFadeDuration: Double = 0.82
 
     private var dialogueFont: Font { .custom("Georgia", size: 16) }
     private var dialogueColor: Color {
@@ -575,7 +816,9 @@ private struct DialogueBubbleView: View {
                         NovelFadingWord(
                             text: index == 0 ? word : " \(word)",
                             font: dialogueFont,
-                            color: dialogueColor
+                            color: dialogueColor,
+                            jesusSpeaker: turn.speaker == .jesus,
+                            fadeDuration: wordFadeDuration
                         )
                     }
                 }
@@ -689,17 +932,41 @@ private struct NovelCursorView: View {
 private struct NovelBackground: View {
     let theme: NovelBackgroundTheme
     let isPulsing: Bool
+    /// Asset name for the background photo. Fades in when non-nil; cross-fades when changed.
+    var imageName: String? = nil
+    /// Controls whether the image is visible (false = faded out, e.g. during stage direction).
+    var showImage: Bool = false
+
     @State private var pulse = false
+    /// Ken Burns: each image slowly zooms in from 1.0 → kenBurnsTarget over its display lifetime.
+    @State private var kenBurnsScale: CGFloat = 1.0
+    private static let kenBurnsTarget: CGFloat = 1.07
+    private static let kenBurnsDuration: TimeInterval = 14.0
 
     var body: some View {
         ZStack {
+            // 1. Photo layer with Ken Burns slow zoom
+            if let name = imageName {
+                Image(name)
+                    .resizable()
+                    .scaledToFill()
+                    .scaleEffect(kenBurnsScale, anchor: .center)
+                    .opacity(showImage ? 0.32 : 0)
+                    .clipped()
+                    .transition(.opacity)
+                    .id(name)
+                    .onAppear { startKenBurns() }
+                    .onChange(of: name) { _, _ in resetKenBurns() }
+            }
+
+            // 2. Dark gradient overlay — slightly less opaque when an image is showing
             LinearGradient(
-                colors: theme.gradientColors,
+                colors: theme.gradientColors.map { $0.opacity(imageName != nil && showImage ? 0.78 : 1.0) },
                 startPoint: .topLeading,
                 endPoint: .bottomTrailing
             )
 
-            // Subtle center glow that breathes — hue matches story theme
+            // 3. Subtle center glow that breathes — hue matches story theme
             RadialGradient(
                 colors: [
                     theme.radialGlowHigh.opacity(pulse ? 0.22 : 0.10),
@@ -710,6 +977,8 @@ private struct NovelBackground: View {
                 endRadius: 320
             )
         }
+        .animation(.easeInOut(duration: 2.0), value: imageName)
+        .animation(.easeInOut(duration: 1.8), value: showImage)
         .onAppear {
             guard isPulsing else { return }
             withAnimation(.easeInOut(duration: 3.5).repeatForever(autoreverses: true)) {
@@ -722,6 +991,20 @@ private struct NovelBackground: View {
                     pulse = true
                 }
             }
+        }
+    }
+
+    private func startKenBurns() {
+        kenBurnsScale = 1.0
+        withAnimation(.linear(duration: Self.kenBurnsDuration)) {
+            kenBurnsScale = Self.kenBurnsTarget
+        }
+    }
+
+    private func resetKenBurns() {
+        kenBurnsScale = 1.0
+        withAnimation(.linear(duration: Self.kenBurnsDuration)) {
+            kenBurnsScale = Self.kenBurnsTarget
         }
     }
 }

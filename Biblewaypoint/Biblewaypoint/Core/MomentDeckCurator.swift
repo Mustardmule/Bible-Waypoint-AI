@@ -7,8 +7,8 @@ import Foundation
 
 enum MomentDeckCurator {
 
-    /// Returns 4 cards ordered: gospel first, then scripture, prayer, story.
-    /// Content evolves with time of day and user intent over sessions.
+    /// Returns up to 5 cards: gospel, optional seasonal, scripture, prayer, story.
+    /// The seasonal card appears automatically whenever the current month has an event — no user toggle required.
     static func curate(context: ContextObject) -> [MomentCard] {
         var cards: [MomentCard] = []
 
@@ -17,17 +17,23 @@ enum MomentDeckCurator {
             cards.append(.gospel(gospel))
         }
 
-        // 2. Scripture card — from seasonal or emotional mapping
+        // 2. Seasonal card — auto-shown when a seasonal event exists for the current month
+        let month = Calendar.current.component(.month, from: Date())
+        if let seasonal = AmbientContent.seasonalCard(for: month) {
+            cards.append(.seasonal(seasonal))
+        }
+
+        // 3. Scripture card — from emotional or intent mapping
         if let scripture = scriptureCard(for: context) {
             cards.append(scripture)
         }
 
-        // 3. Prayer card — time-of-day or intent matched
+        // 4. Prayer card — time-of-day or intent matched
         if let prayer = prayerCard(for: context) {
             cards.append(prayer)
         }
 
-        // 4. Story card — narrative matched to profile
+        // 5. Story card — narrative matched to profile
         if let story = storyCard(for: context) {
             cards.append(story)
         }

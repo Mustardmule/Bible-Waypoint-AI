@@ -105,20 +105,66 @@ struct DeckPrayerDetailView: View {
     }
 }
 
+// MARK: - Seasonal card (theme description + scripture passage)
+
+struct DeckSeasonalDetailView: View {
+    let card: SeasonalCard
+
+    private var passage: String {
+        VerseSnippets.passageTextExpanded(for: card.scriptureRef)
+    }
+
+    private var passageUnavailable: Bool {
+        passage.hasPrefix("Open your Bible")
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: WaypointTheme.Spacing.s4) {
+            Text(card.title)
+                .font(.system(size: WaypointTheme.FontSize.title, weight: .semibold))
+                .foregroundStyle(WaypointTheme.textPrimary)
+
+            HStack(spacing: 6) {
+                Image(systemName: "leaf")
+                    .font(.system(size: 13, weight: .medium))
+                Text(card.scriptureRef)
+                    .font(.system(size: WaypointTheme.FontSize.bodySmall, weight: .medium))
+            }
+            .foregroundStyle(Color(red: 0.12, green: 0.42, blue: 0.25))
+
+            Text(card.subtitle)
+                .font(.custom("Georgia", size: 17))
+                .foregroundStyle(WaypointTheme.textPrimary.opacity(0.88))
+                .lineSpacing(8)
+
+            if !passageUnavailable {
+                VStack(alignment: .leading, spacing: WaypointTheme.Spacing.s3) {
+                    Text("Scripture (KJV)")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(WaypointTheme.textPrimary)
+                    Text(passage)
+                        .font(.custom("Georgia", size: 15))
+                        .foregroundStyle(WaypointTheme.textPrimary.opacity(0.92))
+                        .lineSpacing(5)
+                }
+                .padding(.top, WaypointTheme.Spacing.s2)
+            } else {
+                Text("Open Read or your Bible to explore \(card.scriptureRef).")
+                    .font(.system(size: WaypointTheme.FontSize.bodySmall))
+                    .foregroundStyle(WaypointTheme.textSecondary)
+            }
+        }
+    }
+}
+
 // MARK: - Scripture card (verse + optional full passage)
 
 struct DeckScriptureDetailView: View {
     let title: String
     let bodyText: String
     let reference: String
-
-    private var passage: String {
-        VerseSnippets.passageTextExpanded(for: reference)
-    }
-
-    private var passageUnavailable: Bool {
-        passage.hasPrefix("Open your Bible")
-    }
+    let canOpenInBible: Bool
+    let onReadInBible: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: WaypointTheme.Spacing.s4) {
@@ -133,32 +179,45 @@ struct DeckScriptureDetailView: View {
                 .font(.system(size: WaypointTheme.FontSize.bodySmall))
                 .foregroundStyle(WaypointTheme.textSecondary)
 
-            if !passageUnavailable {
-                VStack(alignment: .leading, spacing: WaypointTheme.Spacing.s3) {
-                    Text("Full passage (KJV)")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(WaypointTheme.textPrimary)
-                    Text(passage)
-                        .font(.custom("Georgia", size: 15))
-                        .foregroundStyle(WaypointTheme.textPrimary.opacity(0.92))
-                        .lineSpacing(5)
+            if canOpenInBible {
+                Button(action: onReadInBible) {
+                    HStack(spacing: 6) {
+                        Image(systemName: "book.pages")
+                            .font(.system(size: 15, weight: .semibold))
+                        Text("Read full passage in Bible")
+                            .font(.system(size: 16, weight: .semibold))
+                    }
+                    .foregroundStyle(WaypointTheme.accent)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, WaypointTheme.Spacing.s2)
                 }
-                .padding(.top, WaypointTheme.Spacing.s2)
+                .buttonStyle(.plain)
+            } else {
+                Text("Open Read or your Bible to explore \(reference).")
+                    .font(.system(size: WaypointTheme.FontSize.bodySmall))
+                    .foregroundStyle(WaypointTheme.textSecondary)
             }
         }
     }
 }
 
-// MARK: - Scripture reference → book + chapter (for Read deep links)
+// MARK: - Scripture reference → book + chapter + verse (for Read deep links)
 
 enum ScriptureBookChapterParser {
-    static func parse(_ reference: String) -> (bookName: String, chapter: Int)? {
-        guard let colonRange = reference.range(of: ":", options: .backwards) else { return nil }
+    /// Parses references like "John 4:7", "Mark 4:35–41", "1 Corinthians 13:4-7".
+    /// Returns the book name, chapter number, and starting verse (nil if unparseable).
+    static func parse(_ reference: String) -> (bookName: String, chapter: Int, verse: Int?)? {
+        guard let colonRange = reference.range(of: ":") else { return nil }
         let bookChapter = String(reference[reference.startIndex..<colonRange.lowerBound]).trimmingCharacters(in: .whitespaces)
         guard let lastSpace = bookChapter.range(of: " ", options: .backwards) else { return nil }
         let bookName = String(bookChapter[bookChapter.startIndex..<lastSpace.lowerBound])
         guard let chapter = Int(String(bookChapter[lastSpace.upperBound...])) else { return nil }
-        return (bookName, chapter)
+        let verseString = String(reference[colonRange.upperBound...]).trimmingCharacters(in: .whitespaces)
+        let verse = verseString
+            .split(whereSeparator: { $0 == "-" || $0 == "\u{2013}" || $0 == "\u{2014}" })
+            .first
+            .flatMap { Int($0.trimmingCharacters(in: .whitespaces)) }
+        return (bookName, chapter, verse)
     }
 }
 
@@ -212,7 +271,13 @@ struct MomentCardDetailScrollContent: View {
                         .foregroundStyle(WaypointTheme.textSecondary)
                 }
             case .scripture(let title, let body, let reference):
-                DeckScriptureDetailView(title: title, bodyText: body, reference: reference)
+                DeckScriptureDetailView(
+                    title: title,
+                    bodyText: body,
+                    reference: reference,
+                    canOpenInBible: ScriptureBookChapterParser.parse(reference) != nil,
+                    onReadInBible: { onReadInBible(reference) }
+                )
             case .prayer(let title, let body):
                 DeckPrayerDetailView(momentTitle: title, momentBody: body)
             case .story(let title, let preview, let narrative, let ref):
@@ -230,6 +295,8 @@ struct MomentCardDetailScrollContent: View {
                     onReadInBible: { onReadInBible(resolved.scriptureRef) },
                     relatedStories: AmbientContent.relatedStoryCards(for: resolved, limit: 3)
                 )
+            case .seasonal(let seasonal):
+                DeckSeasonalDetailView(card: seasonal)
             }
         }
     }
